@@ -1,0 +1,3388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Digital Logic Simulator</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111317;
+            color: #f3f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Top Toolbar */
+        .toolbar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(18, 21, 28, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 0.75rem;
+            overflow-x: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #4b5563 #111317;
+        }
+        .toolbar::-webkit-scrollbar {
+            height: 4px;
+        }
+        .toolbar::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 4px;
+        }
+
+        .tool-btn {
+            background: #1f242e;
+            border: 1px solid #374151;
+            color: #e5e7eb;
+            padding: 0.4rem 0.7rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .tool-btn:hover {
+            border-color: #10b981;
+            color: #34d399;
+            background: #272f3d;
+        }
+        .tool-btn:active {
+            transform: scale(0.96);
+        }
+        .tool-btn.primary {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: #10b981;
+            color: #34d399;
+        }
+        .tool-btn.highlight {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: #38bdf8;
+            color: #7dd3fc;
+        }
+        .tool-btn.highlight:hover {
+            background: rgba(56, 189, 248, 0.3);
+        }
+        .divider {
+            height: 1.25rem;
+            width: 1px;
+            background-color: #374151;
+            margin: 0 0.25rem;
+            flex-shrink: 0;
+        }
+
+        /* Bottom Floating HUD */
+        .bottom-hud {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(18, 21, 28, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 0.35rem 0.85rem;
+            border-radius: 9999px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.65);
+            z-index: 15;
+            max-width: 92vw;
+        }
+
+        .hud-btn {
+            background: #252b36;
+            border: 1px solid #3f4756;
+            color: #f3f4f6;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .hud-btn:hover {
+            border-color: #10b981;
+            color: #34d399;
+        }
+        .hud-btn:active {
+            transform: scale(0.92);
+        }
+        .hud-btn.active {
+            background: #10b981;
+            color: #064e3b;
+            border-color: #34d399;
+        }
+
+        .hud-stats {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            letter-spacing: 0.05em;
+            padding: 0 0.25rem;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .tps-val {
+            color: #34d399;
+            font-weight: 600;
+        }
+        .tick-count {
+            color: #e5e7eb;
+        }
+
+        .hud-hint {
+            font-size: 11px;
+            color: #9ca3af;
+            border-left: 1px solid #374151;
+            padding-left: 0.5rem;
+            display: none;
+            white-space: nowrap;
+        }
+        @media (min-width: 640px) {
+            .hud-hint {
+                display: block;
+            }
+        }
+
+        /* Right Floating Controls */
+        .right-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            z-index: 20;
+        }
+
+        .float-btn {
+            background: rgba(22, 26, 35, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid #3f4756;
+            color: #9ca3af;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+            transition: all 0.2s ease;
+        }
+        .float-btn:hover {
+            color: #f9fafb;
+            border-color: #6b7280;
+        }
+        .float-btn:active {
+            transform: scale(0.94);
+        }
+        .float-btn.active {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: #10b981;
+            color: #34d399;
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Selection Context Menu */
+        .selection-menu {
+            position: absolute;
+            background: rgba(19, 22, 30, 0.96);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 0.75rem;
+            padding: 0.35rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            z-index: 30;
+            box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.8);
+            pointer-events: auto;
+            min-width: 145px;
+            max-width: 220px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+            scrollbar-width: thin;
+        }
+        .selection-menu::-webkit-scrollbar {
+            width: 4px;
+        }
+        .selection-menu::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 2px;
+        }
+
+        .action-chip {
+            background: #252b38;
+            color: #e5e7eb;
+            border: 1px solid #3c465a;
+            padding: 0.4rem 0.65rem;
+            border-radius: 0.45rem;
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 0.45rem;
+            transition: all 0.15s;
+            width: 100%;
+            text-align: left;
+        }
+        .action-chip:hover {
+            background: #323b4d;
+            color: #fff;
+            border-color: #4b5563;
+        }
+        .action-chip:active {
+            transform: scale(0.97);
+        }
+        .action-chip.danger {
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.35);
+        }
+        .action-chip.danger:hover {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+        }
+        .action-chip.success {
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+        .action-chip.success:hover {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+        }
+        .action-chip.special {
+            color: #38bdf8;
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+        .action-chip.special:hover {
+            background: rgba(56, 189, 248, 0.2);
+        }
+
+        /* Banner for IC Port Ordering Workflow */
+        #icSelectionBanner {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            padding: 0.6rem 1.1rem;
+            border-radius: 9999px;
+            display: none;
+            align-items: center;
+            gap: 0.8rem;
+            z-index: 40;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+        }
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #38bdf8;
+            animation: pulseAnim 1.5s infinite;
+        }
+        @keyframes pulseAnim {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .banner-btn {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 0.25rem 0.65rem;
+            border-radius: 0.375rem;
+            border: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .banner-btn.primary {
+            background: #0284c7;
+            color: #ffffff;
+        }
+        .banner-btn.primary:hover {
+            background: #0369a1;
+        }
+        .banner-btn.secondary {
+            background: #374151;
+            color: #d1d5db;
+        }
+        .banner-btn.secondary:hover {
+            background: #4b5563;
+        }
+
+        /* Modals */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-card {
+            background: #1a1e28;
+            border: 1px solid #333a4d;
+            border-radius: 1rem;
+            width: 100%;
+            max-width: 480px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 1.35rem;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.85);
+            animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-card.large {
+            max-width: 600px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #374151;
+        }
+        .modal-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #f3f4f6;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0;
+        }
+        .close-btn {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .close-btn:hover {
+            color: #ffffff;
+        }
+
+        .modal-body {
+            margin-top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .field-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 0.5rem;
+            border-top: 1px solid #1f2937;
+        }
+        .field-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #e5e7eb;
+        }
+        .field-sublabel {
+            font-size: 0.75rem;
+            color: #9ca3af;
+        }
+
+        .prompt-input {
+            width: 100%;
+            background: #11141c;
+            border: 1px solid #374151;
+            color: #fff;
+            padding: 0.45rem 0.7rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .prompt-input:focus {
+            outline: none;
+            border-color: #10b981;
+        }
+
+        /* Toggle Switches */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #374151;
+            transition: .2s;
+            border-radius: 24px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .2s;
+            border-radius: 50%;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #059669;
+        }
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid #1f2937;
+        }
+        .btn-full {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            font-size: 0.75rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.15s;
+        }
+        .btn-danger {
+            background: rgba(127, 29, 29, 0.4);
+            color: #fca5a5;
+            border: 1px solid rgba(185, 28, 28, 0.5);
+        }
+        .btn-danger:hover {
+            background: rgba(127, 29, 29, 0.7);
+        }
+        .btn-secondary {
+            background: #374151;
+            color: #e5e7eb;
+            border: 1px solid #4b5563;
+        }
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+        .btn-primary-blue {
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+        }
+        .btn-primary-blue:hover {
+            background: #0369a1;
+        }
+        .btn-primary-emerald {
+            background: #059669;
+            color: #ffffff;
+            border: none;
+        }
+        .btn-primary-emerald:hover {
+            background: #047857;
+        }
+
+        .range-slider {
+            width: 100%;
+            height: 6px;
+            background: #374151;
+            border-radius: 4px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            cursor: pointer;
+        }
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+        }
+
+        .ic-list-container {
+            max-height: 140px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            padding-right: 0.25rem;
+        }
+        .ic-port-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(31, 41, 55, 0.8);
+            padding: 0.35rem 0.5rem;
+            border-radius: 0.375rem;
+            border: 1px solid #374151;
+        }
+
+        /* Project / IC List Specifics */
+        .list-item-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #1f242e;
+            border: 1px solid #374151;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .list-item-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #e5e7eb;
+        }
+        .list-item-meta {
+            font-size: 0.7rem;
+            color: #9ca3af;
+        }
+        .list-item-actions {
+            display: flex;
+            gap: 0.35rem;
+        }
+        .icon-btn {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            padding: 0.25rem;
+            border-radius: 0.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+        .icon-btn:hover {
+            background: #374151;
+            color: #fff;
+        }
+        .icon-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+        .icon-btn.success:hover {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+        }
+        .active-project-badge {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            font-size: 0.65rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 999px;
+            font-weight: bold;
+            margin-left: 0.5rem;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .svg-icon {
+            width: 1rem;
+            height: 1rem;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        .svg-icon-lg {
+            width: 1.5rem;
+            height: 1.5rem;
+        }
+        .project-name-display {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #9ca3af;
+            background: #1a1e28;
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.375rem;
+            border: 1px solid #374151;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Navigation Bar -->
+    <div class="toolbar" id="toolbar">
+        <button class="tool-btn primary" onclick="openProjectsModal()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+            Projects
+        </button>
+        <button class="tool-btn highlight" onclick="openIcLibraryModal()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            Custom ICs
+        </button>
+        <button class="tool-btn highlight" style="background: rgba(245, 158, 11, 0.18); border-color: #f59e0b; color: #fbbf24;" onclick="openPremadeLibraryModal()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
+            Pre-made ICs
+        </button>
+        <button class="tool-btn" onclick="openSettingsModal()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg>
+            Settings
+        </button>
+        <div class="divider"></div>
+        <div class="project-name-display" id="activeProjectNameDisplay">Untitled Project</div>
+        <div class="divider"></div>
+        <button class="tool-btn" onclick="addComponent('LEVER')">+ Lever</button>
+        <button class="tool-btn" onclick="addComponent('BUTTON')">+ Button</button>
+        <button class="tool-btn" onclick="addComponent('LIGHT')">+ Light</button>
+        <button class="tool-btn" onclick="addComponent('DELAY')">+ Delay (x Ticks)</button>
+        <button class="tool-btn" onclick="addComponent('REPEATER')">Repeater</button>
+        <button class="tool-btn" onclick="addComponent('AND')">AND</button>
+        <button class="tool-btn" onclick="addComponent('OR')">OR</button>
+        <button class="tool-btn" onclick="addComponent('NOT')">NOT</button>
+        <button class="tool-btn" onclick="addComponent('XOR')">XOR</button>
+        <button class="tool-btn" onclick="addComponent('NAND')">NAND</button>
+        <button class="tool-btn" onclick="addComponent('NOR')">NOR</button>
+        <button class="tool-btn" onclick="addComponent('XNOR')">XNOR</button>
+    </div>
+
+    <!-- Interactive Banner for Ordering IC Inputs & Outputs -->
+    <div id="icSelectionBanner">
+        <div class="pulse-dot"></div>
+        <span style="font-size: 0.75rem; color: #bae6fd; font-weight: 500;" id="icSelectionPrompt">Click inputs (levers & buttons) top to bottom: <strong style="color: #ffffff;" id="icOrderedCount">0</strong> / <span id="icTotalCount">0</span> selected</span>
+        <button class="banner-btn primary" onclick="finishCurrentIcStep()">Next</button>
+        <button class="banner-btn secondary" onclick="cancelIcPortSelection()">Cancel</button>
+    </div>
+
+    <!-- Canvas Simulation Surface -->
+    <canvas id="canvas"></canvas>
+
+    <!-- Right Controls: Drag Select Mode & Home Reset View -->
+    <div class="right-controls">
+        <button id="btn-drag-select" class="float-btn" title="Toggle Drag Select Box (or Hold Shift on Desktop)" onclick="toggleDragSelectMode()">
+            <svg class="svg-icon-lg" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" stroke-dasharray="3 3" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 14h2a2 2 0 002-2v-2"/></svg>
+        </button>
+        <button class="float-btn" title="Reset View (Home)" onclick="resetView()">
+            <svg class="svg-icon-lg" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        </button>
+    </div>
+
+    <!-- Bottom HUD Bar: Tick Controls -->
+    <div class="bottom-hud">
+        <button id="btn-play-pause" class="hud-btn active" title="Toggle Play / Pause" onclick="toggleSimulation()">
+            <svg id="icon-pause" class="svg-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 4h3v12H5V4zm7 0h3v12h-3V4z" clip-rule="evenodd"/></svg>
+            <svg id="icon-play" class="svg-icon" style="display:none;" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M6 4l10 6-10 6V4z" clip-rule="evenodd"/></svg>
+        </button>
+        <button class="hud-btn" title="Step 1 Tick Forward" onclick="stepSingleTick()">
+            <svg class="svg-icon" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l8 6-8 6V4z"/><path d="M14 4h2v12h-2z"/></svg>
+        </button>
+        <div class="hud-stats">
+            <span id="hud-save-indicator" style="display:none; color:#10b981; margin-right:4px;" title="Auto-saving...">
+                <svg class="svg-icon" style="width:12px;height:12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+            </span>
+            <span class="tps-val" id="hud-tps-display">10</span> TPS<span id="hud-tick-wrapper" style="display:none;"> | T:<span id="hud-tick-count" class="tick-count">0</span></span>
+        </div>
+        <div class="hud-hint">
+            Pinch to zoom &bull; Drag wire terminal to connect
+        </div>
+    </div>
+
+    <!-- Compact Vertically-Stacked Context Action Menu -->
+    <div id="selectionMenu" class="selection-menu" style="display: none;">
+        <button id="chip-activate" class="action-chip success" onclick="activateSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span id="chip-activate-label">Activate</span>
+        </button>
+        <button id="chip-delay-cfg" class="action-chip" onclick="configureSelectedDelay()" style="display:none;">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Delay: <strong id="chip-delay-val">4</strong>t</span>
+        </button>
+        <button id="chip-make-ic" class="action-chip special" onclick="openCreateIcModal()" style="display:none;">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m16-6h2m-2 6h2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <span>Create IC Block</span>
+        </button>
+        <button id="chip-unpack-ic" class="action-chip special" onclick="unpackSelectedIc()" style="display:none;">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            <span>Unpack IC</span>
+        </button>
+        <button id="chip-group" class="action-chip" onclick="groupSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14v6m-3-3h6M6 10h2a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v2a2 2 0 002 2zm10 0h2a2 2 0 002-2V6a2 2 0 00-2-2h-2a2 2 0 00-2 2v2a2 2 0 002 2zM6 20h2a2 2 0 002-2v-2a2 2 0 00-2-2H6a2 2 0 00-2 2v2a2 2 0 002 2z"/></svg>
+            <span>Group</span>
+        </button>
+        <button id="chip-ungroup" class="action-chip" onclick="ungroupSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            <span>Ungroup</span>
+        </button>
+        <button id="chip-duplicate" class="action-chip" onclick="duplicateSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Duplicate</span>
+        </button>
+        <button id="chip-rotate" class="action-chip" onclick="rotateSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Rotate 90&deg;</span>
+        </button>
+        <button id="chip-delete" class="action-chip danger" onclick="deleteSelected()">
+            <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span>Delete</span>
+        </button>
+    </div>
+
+    <!-- Projects Management Modal -->
+    <div id="projectsModal" class="modal-backdrop">
+        <div class="modal-card large">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <svg class="svg-icon" style="color: #34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                    Project Manager
+                </h2>
+                <button class="close-btn" onclick="closeProjectsModal()">
+                    <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div style="display: flex; gap: 0.5rem;">
+                    <input id="new-project-name" type="text" class="prompt-input" placeholder="New Project Name..." style="flex: 1;">
+                    <button class="btn-primary-emerald" style="padding: 0 1rem; border-radius: 0.5rem; font-weight: 600;" onclick="createNewProject()">Create</button>
+                    <button class="btn-secondary" style="padding: 0 1rem; border-radius: 0.5rem; font-weight: 600;" onclick="document.getElementById('import-file-input').click()">Import JSON</button>
+                    <input type="file" id="import-file-input" style="display: none;" accept=".json" onchange="importProject(event)">
+                </div>
+                <div id="projects-list-container" style="margin-top: 0.5rem; max-height: 400px; overflow-y: auto; padding-right: 0.25rem;">
+                    <!-- Projects injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom IC Library Modal -->
+    <div id="icLibraryModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <svg class="svg-icon" style="color: #38bdf8;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    Custom IC Library
+                </h2>
+                <button class="close-btn" onclick="closeIcLibraryModal()">
+                    <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.75rem; color: #9ca3af; margin-top: 0;">Spawn custom integrated circuits you've created into the current project.</p>
+                <div id="ic-library-list-container" style="max-height: 350px; overflow-y: auto; padding-right: 0.25rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <!-- ICs injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pre-made IC Library Modal -->
+    <div id="premadeLibraryModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <svg class="svg-icon" style="color: #fbbf24;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
+                    Library Components
+                </h2>
+                <button class="close-btn" onclick="closePremadeLibraryModal()">
+                    <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.75rem; color: #9ca3af; margin-top: 0;">Generate pre-made structural logic components.</p>
+                <div style="display: flex; gap: 1rem; align-items: flex-end;">
+                    <div style="flex: 2;">
+                        <label style="display: block; color: #d1d5db; font-weight: 600; margin-bottom: 0.25rem; font-size: 0.8rem;">Component Type</label>
+                        <select id="dyn-ic-type" class="prompt-input" onchange="document.getElementById('dyn-ic-bits').disabled = (this.value === 'adder' || this.value === 'register');">
+                            <option value="adder">1-Bit Full Adder</option>
+                            <option value="register">1-Bit Register (D-Latch)</option>
+                            <option value="mux">Multiplexer</option>
+                            <option value="demux">Demultiplexer</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="display: block; color: #d1d5db; font-weight: 600; margin-bottom: 0.25rem; font-size: 0.8rem;">Select Bits (S)</label>
+                        <input id="dyn-ic-bits" type="number" class="prompt-input" value="2" min="1" max="8" disabled>
+                    </div>
+                    <div>
+                        <button class="btn-primary-blue" style="padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 600; height: 35px;" onclick="spawnDynamicIC()">Spawn</button>
+                    </div>
+                </div>
+                <div style="padding: 0.65rem; background: rgba(17, 24, 39, 0.6); border-radius: 0.375rem; border: 1px solid #1f2937; font-size: 11px; color: #9ca3af; margin-top: 0.5rem;">
+                    Generated ICs contain full internal gate logic. Use "Unpack IC" from the selection menu to see and modify the underlying structure.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <svg class="svg-icon" style="color: #9ca3af;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg>
+                    Settings & Options
+                </h2>
+                <button class="close-btn" onclick="closeSettingsModal()">
+                    <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.25rem;">
+                        <label for="cfg-tps" class="field-label">Tick Speed (TPS)</label>
+                        <span id="cfg-tps-val" style="color: #34d399; font-family: monospace; font-weight: 700;">10 ticks/sec</span>
+                    </div>
+                    <input id="cfg-tps" type="range" min="1" max="60" value="10" class="range-slider" oninput="onTpsChange(this.value)">
+                    <p style="font-size: 0.75rem; color: #9ca3af; margin: 0.25rem 0 0 0;">Gates evaluate discrete propagation delays. DELAY gates take configured ticks.</p>
+                </div>
+
+                <div class="field-row">
+                    <div>
+                        <div class="field-label">Show Tick Counter</div>
+                        <div class="field-sublabel">Display total elapsed ticks in the bottom HUD</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfg-show-tick" onchange="onToggleShowTick(this.checked)">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="field-row">
+                    <div>
+                        <div class="field-label">Snap to Grid</div>
+                        <div class="field-sublabel">Align parts on a 20px grid</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfg-grid-snap" onchange="settings.gridSnap = this.checked">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="field-row">
+                    <div>
+                        <div class="field-label">Wire Glow & Shine</div>
+                        <div class="field-sublabel">Luminescent active signals</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfg-glow" checked onchange="settings.wireGlow = this.checked; triggerAutoSave();">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div style="padding-top: 0.5rem; border-top: 1px solid #1f2937;">
+                    <label class="field-label" style="display: block; margin-bottom: 0.25rem;">Signal Theme</label>
+                    <select id="cfg-theme" class="prompt-input" onchange="settings.signalColorTheme = this.value; triggerAutoSave();">
+                        <option value="emerald">Neon Emerald</option>
+                        <option value="cyan">Cyber Cyan</option>
+                        <option value="amber">Warm Amber</option>
+                    </select>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn-full btn-danger" onclick="clearCanvasPrompt()">Clear Canvas</button>
+                    <button class="btn-full btn-secondary" onclick="closeSettingsModal()">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configure Delay Modal -->
+    <div id="delayModal" class="modal-backdrop">
+        <div class="modal-card">
+            <h3 style="font-size: 1rem; font-weight: 700; color: #f3f4f6; margin: 0 0 0.25rem 0;">Configure Delay Line</h3>
+            <p style="font-size: 0.75rem; color: #9ca3af; margin: 0 0 0.75rem 0;">Set how many discrete ticks this buffer delays the signal.</p>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <input id="input-delay-ticks" type="number" min="1" max="100" class="prompt-input" value="4">
+                <span style="font-size: 0.875rem; font-family: monospace; color: #d1d5db;">ticks</span>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem;">
+                <button class="btn-secondary" style="padding: 0.35rem 0.75rem; border-radius: 0.375rem; font-size: 0.75rem;" onclick="closeDelayModal()">Cancel</button>
+                <button class="btn-primary-emerald" style="padding: 0.35rem 1rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 600;" onclick="saveDelayConfig()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Custom IC Modal -->
+    <div id="icModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    <svg class="svg-icon" style="color: #38bdf8;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m16-6h2m-2 6h2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    Create Custom Circuit Block (IC)
+                </h3>
+                <button class="close-btn" onclick="closeIcModal()">
+                    <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="modal-body" style="font-size: 0.75rem;">
+                <div style="display: flex; gap: 1rem;">
+                    <div style="flex: 2;">
+                        <label style="display: block; color: #d1d5db; font-weight: 600; margin-bottom: 0.25rem;">IC Block Name</label>
+                        <input id="ic-name-input" type="text" class="prompt-input" value="Custom IC" placeholder="e.g. Full Adder, CPU">
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="display: block; color: #d1d5db; font-weight: 600; margin-bottom: 0.25rem;">Width (px)</label>
+                        <input id="ic-width-input" type="number" class="prompt-input" value="120" min="60">
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="display: block; color: #d1d5db; font-weight: 600; margin-bottom: 0.25rem;">Height (px)</label>
+                        <input id="ic-height-input" type="number" class="prompt-input" value="140" min="60">
+                    </div>
+                </div>
+
+                <!-- Input Ports Config -->
+                <div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+                        <label style="color: #d1d5db; font-weight: 600;">Inputs (Levers & Buttons, ordered top to bottom)</label>
+                        <button type="button" style="background: none; border: none; color: #38bdf8; font-weight: 600; font-size: 11px; cursor: pointer;" onclick="addIcPortRow('inputs')">+ Add Input</button>
+                    </div>
+                    <div id="ic-inputs-list" class="ic-list-container"></div>
+                </div>
+
+                <!-- Output Ports Config -->
+                <div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+                        <label style="color: #d1d5db; font-weight: 600;">Outputs (Lights, ordered top to bottom)</label>
+                        <button type="button" style="background: none; border: none; color: #38bdf8; font-weight: 600; font-size: 11px; cursor: pointer;" onclick="addIcPortRow('outputs')">+ Add Output</button>
+                    </div>
+                    <div id="ic-outputs-list" class="ic-list-container"></div>
+                </div>
+
+                <div style="padding: 0.65rem; background: rgba(17, 24, 39, 0.6); border-radius: 0.375rem; border: 1px solid #1f2937; font-size: 11px; color: #9ca3af;">
+                    Input levers/buttons and output lights were mapped in your clicked order. Nested IC blocks are fully supported. The new IC will be saved to your Custom IC Library automatically.
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #1f2937;">
+                    <button class="btn-secondary" style="padding: 0.35rem 0.75rem; border-radius: 0.375rem; font-size: 0.75rem;" onclick="closeIcModal()">Cancel</button>
+                    <button class="btn-primary-blue" style="padding: 0.35rem 1rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 600;" onclick="submitCreateIc()">Package IC</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DIGITAL LOGIC SIMULATOR ENGINE (OFFLINE SINGLE-FILE)
+         */
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const settings = {
+            tps: 10,
+            showTickCounter: false,
+            gridSnap: false,
+            wireGlow: true,
+            signalColorTheme: 'emerald'
+        };
+
+        const ThemeColors = {
+            emerald: { active: '#34d399', glow: 'rgba(52, 211, 153, 0.45)', inactive: '#374151' },
+            cyan:    { active: '#22d3ee', glow: 'rgba(34, 211, 238, 0.45)', inactive: '#374151' },
+            amber:   { active: '#fbbf24', glow: 'rgba(251, 191, 36, 0.45)', inactive: '#374151' }
+        };
+
+        function getActiveWireColor() { return ThemeColors[settings.signalColorTheme].active; }
+        function getGlowWireColor() { return ThemeColors[settings.signalColorTheme].glow; }
+
+        // Camera / Viewport
+        const camera = { x: 0, y: 0, scale: 1 };
+
+        function screenToWorld(sx, sy) {
+            return {
+                x: (sx - camera.x) / camera.scale,
+                y: (sy - camera.y) / camera.scale
+            };
+        }
+
+        function worldToScreen(wx, wy) {
+            return {
+                x: wx * camera.scale + camera.x,
+                y: wy * camera.scale + camera.y
+            };
+        }
+
+        function resetView() {
+            camera.x = 0;
+            camera.y = 0;
+            camera.scale = 1;
+            updateSelectionMenu();
+        }
+
+        // Simulator State
+        let components = [];
+        let wires = [];
+        let idCounter = 100;
+        let groupIdCounter = 1;
+
+        // Synchronous Tick Simulation
+        let isSimulationRunning = true;
+        let currentTickCount = 0;
+        let tickTimer = 0;
+
+        const COMP_WIDTH = 100;
+        const COMP_HEIGHT = 100;
+        const TERMINAL_RADIUS = 8;
+        const TERMINAL_HIT_RADIUS = 28;
+
+        const GateSpecs = {
+            'LEVER':    { in: 0, out: 1, color: '#2563eb', label: 'LEVER' },
+            'BUTTON':   { in: 0, out: 1, color: '#1d4ed8', label: 'BUTTON' },
+            'LIGHT':    { in: 1, out: 0, color: '#ca8a04', label: 'LIGHT' },
+            'DELAY':    { in: 1, out: 1, color: '#0d9488', label: 'DELAY' },
+            'REPEATER': { in: 1, out: 1, color: '#9333ea', label: 'BUF' },
+            'AND':      { in: 2, out: 1, color: '#4f46e5', label: 'AND' },
+            'OR':       { in: 2, out: 1, color: '#7c3aed', label: 'OR' },
+            'NOT':      { in: 1, out: 1, color: '#db2777', label: 'NOT' },
+            'XOR':      { in: 2, out: 1, color: '#0891b2', label: 'XOR' },
+            'NAND':     { in: 2, out: 1, color: '#e11d48', label: 'NAND' },
+            'NOR':      { in: 2, out: 1, color: '#c026d3', label: 'NOR' },
+            'XNOR':     { in: 2, out: 1, color: '#0284c7', label: 'XNOR' },
+            'IC':       { in: 2, out: 2, color: '#0369a1', label: 'IC' }
+        };
+
+        // Selection & Tool Modes
+        let isDragSelectMode = false;
+        let selectedComponents = new Set();
+        let activeTerminal = null;
+        let isDraggingWire = false;
+        let wireDragCurrentScreen = { x: 0, y: 0 };
+        let selectionBox = null;
+
+        // Group activation tracking
+        let activeTargetInSelection = null; 
+
+        // IC Port Order Selection Interactive Workflow
+        let icOrderMode = null; 
+        let orderedIcInputs = [];
+        let totalIcInputsInGroup = [];
+        let orderedIcOutputs = [];
+        let totalIcOutputsInGroup = [];
+
+        // Touch & Drag state
+        let isPanning = false;
+        let isDraggingSelection = false;
+        let dragInitialWorld = { x: 0, y: 0 };
+        let dragInitialPositions = new Map();
+        let activePointers = new Map();
+        let initialPinchDistance = null;
+        let initialPinchScale = 1;
+        let pinchCenterWorld = { x: 0, y: 0 };
+        let hasMovedSignificantly = false;
+        let lastSinglePointerPos = { x: 0, y: 0 };
+        let pointerDownStartPos = { x: 0, y: 0 };
+        let pendingComponentTapped = null;
+
+        /**
+         * PROJECT MANAGEMENT & AUTO-SAVE
+         */
+        let currentProjectId = null;
+        let projectList = [];
+        let customIcsList = [];
+        let autoSaveTimeout = null;
+        let lastTickSaveTime = 0;
+
+        function initStorage() {
+            try {
+                const storedProjects = localStorage.getItem('logicsim_projects');
+                if (storedProjects) projectList = JSON.parse(storedProjects);
+                
+                const storedICs = localStorage.getItem('logicsim_custom_ics');
+                if (storedICs) customIcsList = JSON.parse(storedICs);
+
+                if (projectList.length === 0) {
+                    createNewProject("Starter Project", true);
+                } else {
+                    const activeId = localStorage.getItem('logicsim_active_project') || projectList[0].id;
+                    loadProject(activeId);
+                }
+            } catch (e) {
+                console.error("Storage init failed", e);
+                createNewProject("Starter Project", true);
+            }
+        }
+
+        function createNewProject(name = "Untitled Project", initStarter = false) {
+            const newProject = {
+                id: 'proj_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                name: name,
+                components: [],
+                wires: [],
+                idCounter: 100,
+                groupIdCounter: 1,
+                lastModified: Date.now()
+            };
+            projectList.push(newProject);
+            currentProjectId = newProject.id;
+            persistProjectList();
+            
+            components = [];
+            wires = [];
+            idCounter = 100;
+            groupIdCounter = 1;
+            selectedComponents.clear();
+            activeTerminal = null;
+            camera.x = 0; camera.y = 0; camera.scale = 1;
+
+            if (initStarter) initStarterCircuit();
+            
+            saveCurrentProjectState();
+            updateActiveProjectUI();
+            if (document.getElementById('projectsModal').classList.contains('open')) renderProjectsList();
+        }
+
+        function loadProject(id) {
+            const proj = projectList.find(p => p.id === id);
+            if (!proj) return;
+            
+            currentProjectId = id;
+            localStorage.setItem('logicsim_active_project', id);
+            
+            // Deep copy to prevent reference issues
+            components = proj.components ? JSON.parse(JSON.stringify(proj.components)) : [];
+            wires = proj.wires ? JSON.parse(JSON.stringify(proj.wires)) : [];
+            idCounter = proj.idCounter || 100;
+            groupIdCounter = proj.groupIdCounter || 1;
+            
+            selectedComponents.clear();
+            activeTerminal = null;
+            camera.x = 0; camera.y = 0; camera.scale = 1;
+            updateActiveProjectUI();
+            updateSelectionMenu();
+            if (document.getElementById('projectsModal').classList.contains('open')) renderProjectsList();
+        }
+
+        function saveCurrentProjectState() {
+            if (!currentProjectId) return;
+            const proj = projectList.find(p => p.id === currentProjectId);
+            if (!proj) return;
+
+            proj.components = components;
+            proj.wires = wires;
+            proj.idCounter = idCounter;
+            proj.groupIdCounter = groupIdCounter;
+            proj.lastModified = Date.now();
+            
+            persistProjectList();
+            
+            // Flash save indicator
+            const ind = document.getElementById('hud-save-indicator');
+            ind.style.display = 'inline-block';
+            setTimeout(() => { ind.style.display = 'none'; }, 600);
+        }
+
+        function persistProjectList() {
+            localStorage.setItem('logicsim_projects', JSON.stringify(projectList));
+            localStorage.setItem('logicsim_active_project', currentProjectId);
+        }
+
+        function triggerAutoSave() {
+            clearTimeout(autoSaveTimeout);
+            autoSaveTimeout = setTimeout(saveCurrentProjectState, 400);
+        }
+
+        function renameProject(id) {
+            const proj = projectList.find(p => p.id === id);
+            if (!proj) return;
+            const newName = prompt("Rename project to:", proj.name);
+            if (newName && newName.trim()) {
+                proj.name = newName.trim();
+                persistProjectList();
+                renderProjectsList();
+                if (id === currentProjectId) updateActiveProjectUI();
+            }
+        }
+
+        function deleteProject(id) {
+            if (projectList.length <= 1) {
+                alert("Cannot delete the last remaining project.");
+                return;
+            }
+            if (confirm("Are you sure you want to delete this project?")) {
+                projectList = projectList.filter(p => p.id !== id);
+                if (currentProjectId === id) {
+                    loadProject(projectList[0].id);
+                } else {
+                    persistProjectList();
+                }
+                renderProjectsList();
+            }
+        }
+
+        function exportProject(id) {
+            const proj = projectList.find(p => p.id === id);
+            if (!proj) return;
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(proj, null, 2));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", `LogicSim_${proj.name.replace(/\s+/g, '_')}.json`);
+            dlAnchorElem.click();
+        }
+
+        function importProject(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && imported.id && imported.components) {
+                        // Regenerate ID to avoid conflicts
+                        imported.id = 'proj_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                        imported.name = imported.name + " (Imported)";
+                        imported.lastModified = Date.now();
+                        projectList.push(imported);
+                        persistProjectList();
+                        loadProject(imported.id);
+                        renderProjectsList();
+                    } else {
+                        alert("Invalid project file.");
+                    }
+                } catch (err) {
+                    alert("Error parsing JSON.");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = ''; // Reset input
+        }
+
+        function updateActiveProjectUI() {
+            const proj = projectList.find(p => p.id === currentProjectId);
+            document.getElementById('activeProjectNameDisplay').innerText = proj ? proj.name : 'Untitled';
+        }
+
+        function openProjectsModal() {
+            renderProjectsList();
+            document.getElementById('projectsModal').classList.add('open');
+        }
+
+        function closeProjectsModal() {
+            document.getElementById('projectsModal').classList.remove('open');
+        }
+
+        function renderProjectsList() {
+            const container = document.getElementById('projects-list-container');
+            container.innerHTML = '';
+            
+            projectList.sort((a, b) => b.lastModified - a.lastModified).forEach(proj => {
+                const isActive = proj.id === currentProjectId;
+                const d = new Date(proj.lastModified);
+                
+                container.innerHTML += `
+                    <div class="list-item-row" style="${isActive ? 'border-color: #10b981; background: #1a222c;' : ''}">
+                        <div>
+                            <div class="list-item-title">${proj.name} ${isActive ? '<span class="active-project-badge">Active</span>' : ''}</div>
+                            <div class="list-item-meta">Modified: ${d.toLocaleDateString()} ${d.toLocaleTimeString()} | ${proj.components.length} components</div>
+                        </div>
+                        <div class="list-item-actions">
+                            ${!isActive ? `<button class="icon-btn success" title="Load Project" onclick="loadProject('${proj.id}')">
+                                <svg class="svg-icon" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/></svg>
+                            </button>` : ''}
+                            <button class="icon-btn" title="Rename" onclick="renameProject('${proj.id}')">
+                                <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </button>
+                            <button class="icon-btn" title="Export JSON" onclick="exportProject('${proj.id}')">
+                                <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            </button>
+                            <button class="icon-btn danger" title="Delete" onclick="deleteProject('${proj.id}')">
+                                <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        /**
+         * CUSTOM IC LIBRARY MANAGEMENT
+         */
+        function openIcLibraryModal() {
+            renderIcLibraryList();
+            document.getElementById('icLibraryModal').classList.add('open');
+        }
+
+        function closeIcLibraryModal() {
+            document.getElementById('icLibraryModal').classList.remove('open');
+        }
+
+        function saveToIcLibrary(icBlueprint) {
+            const blueprintClone = JSON.parse(JSON.stringify(icBlueprint));
+            // Generate a persistent library ID
+            blueprintClone.libraryId = 'ic_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            blueprintClone.createdAt = Date.now();
+            customIcsList.push(blueprintClone);
+            localStorage.setItem('logicsim_custom_ics', JSON.stringify(customIcsList));
+        }
+
+        function deleteFromIcLibrary(libId) {
+            if(confirm("Delete this Custom IC from your library?")) {
+                customIcsList = customIcsList.filter(ic => ic.libraryId !== libId);
+                localStorage.setItem('logicsim_custom_ics', JSON.stringify(customIcsList));
+                renderIcLibraryList();
+            }
+        }
+
+        function spawnFromIcLibrary(libId) {
+            const blueprint = customIcsList.find(ic => ic.libraryId === libId);
+            if (!blueprint) return;
+
+            const worldCenter = screenToWorld(width / 2, height / 2);
+            let snapX = worldCenter.x - COMP_WIDTH / 2;
+            let snapY = worldCenter.y - COMP_HEIGHT / 2;
+            if (settings.gridSnap) {
+                snapX = Math.round(snapX / 20) * 20;
+                snapY = Math.round(snapY / 20) * 20;
+            }
+
+            const clonedIc = deepCloneComponent(blueprint, 0, 0);
+            clonedIc.x = snapX;
+            clonedIc.y = snapY;
+            
+            components.push(clonedIc);
+            selectSingleComponent(clonedIc);
+            triggerAutoSave();
+            closeIcLibraryModal();
+        }
+
+        function renderIcLibraryList() {
+            const container = document.getElementById('ic-library-list-container');
+            container.innerHTML = '';
+            
+            if (customIcsList.length === 0) {
+                container.innerHTML = '<div style="color: #6b7280; font-size: 0.8rem; text-align: center; padding: 2rem;">No custom ICs created yet. Package a circuit to see it here!</div>';
+                return;
+            }
+
+            customIcsList.sort((a, b) => b.createdAt - a.createdAt).forEach(ic => {
+                const d = new Date(ic.createdAt || Date.now());
+                container.innerHTML += `
+                    <div class="list-item-row">
+                        <div>
+                            <div class="list-item-title" style="color: #38bdf8;">${ic.name}</div>
+                            <div class="list-item-meta">${ic.numInputs} Inputs, ${ic.numOutputs} Outputs | Added: ${d.toLocaleDateString()}</div>
+                        </div>
+                        <div class="list-item-actions">
+                            <button class="btn-primary-blue" style="font-size: 0.7rem; padding: 0.25rem 0.75rem; border-radius: 0.375rem; font-weight: 600;" onclick="spawnFromIcLibrary('${ic.libraryId}')">Spawn</button>
+                            <button class="icon-btn danger" title="Delete" onclick="deleteFromIcLibrary('${ic.libraryId}')">
+                                <svg class="svg-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleDragSelectMode() {
+            isDragSelectMode = !isDragSelectMode;
+            const btn = document.getElementById('btn-drag-select');
+            if (isDragSelectMode) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        }
+
+        function onToggleShowTick(checked) {
+            settings.showTickCounter = checked;
+            const wrapper = document.getElementById('hud-tick-wrapper');
+            wrapper.style.display = checked ? 'inline' : 'none';
+            triggerAutoSave();
+        }
+
+        /**
+         * COMPONENT FACTORY & DEEP CLONING
+         */
+        function createNewComponent(type, worldX, worldY, config = {}) {
+            const spec = GateSpecs[type] || GateSpecs['AND'];
+            const delayTicks = config.delayTicks || (type === 'DELAY' ? 4 : 1);
+            const numInputs = config.numInputs != null ? config.numInputs : spec.in;
+            const numOutputs = config.numOutputs != null ? config.numOutputs : spec.out;
+
+            const maxPorts = Math.max(numInputs, numOutputs, 2);
+            const dynamicHeight = config.height ? config.height : Math.max(COMP_HEIGHT, (maxPorts + 1) * 28);
+            const dynamicWidth = config.width ? config.width : (type === 'IC' ? Math.max(120, COMP_WIDTH + 20) : COMP_WIDTH);
+
+            return {
+                id: ++idCounter,
+                type: type,
+                name: config.name || spec.label,
+                x: worldX,
+                y: worldY,
+                width: dynamicWidth,
+                height: dynamicHeight,
+                rotation: config.rotation || 0,
+                groupId: config.groupId || null,
+                numInputs: numInputs,
+                numOutputs: numOutputs,
+                pinLayout: config.pinLayout || null,
+
+                inputPortNames: config.inputPortNames || Array.from({ length: numInputs }, (_, i) => `IN ${i}`),
+                outputPortNames: config.outputPortNames || Array.from({ length: numOutputs }, (_, i) => `OUT ${i}`),
+                inputMappings: config.inputMappings || [],   
+                outputMappings: config.outputMappings || [], 
+                internalComponents: config.internalComponents || null,
+                internalWires: config.internalWires || null,
+
+                inputValues: new Array(numInputs).fill(0),
+                outputValues: new Array(numOutputs).fill(0),
+                nextOutputValues: new Array(numOutputs).fill(0),
+
+                delayTicks: delayTicks,
+                delayBuffer: new Array(delayTicks).fill(0),
+
+                state: config.state || 0,
+                pulseRemainingTicks: 0
+            };
+        }
+
+        // Essential for Nested IC Support and Library Spawning
+        function deepCloneComponent(comp, offsetX = 40, offsetY = 40) {
+            const newId = ++idCounter;
+            const clone = JSON.parse(JSON.stringify(comp)); 
+            clone.id = newId;
+            clone.x += offsetX;
+            clone.y += offsetY;
+            clone.groupId = null;
+            
+            // Clean up tracking runtime state arrays
+            clone.inputValues = new Array(clone.numInputs).fill(0);
+            clone.outputValues = new Array(clone.numOutputs).fill(0);
+            clone.nextOutputValues = new Array(clone.numOutputs).fill(0);
+            if (clone.delayBuffer) clone.delayBuffer = new Array(clone.delayTicks || 4).fill(0);
+
+            if (clone.internalComponents) {
+                const idMap = new Map();
+                const newIntComps = [];
+                clone.internalComponents.forEach(ic => {
+                    const clonedIc = deepCloneComponent(ic, 0, 0); // Recursively clone nested ICs inside
+                    idMap.set(ic.id, clonedIc.id);
+                    newIntComps.push(clonedIc);
+                });
+                clone.internalComponents = newIntComps;
+
+                if (clone.internalWires) {
+                    clone.internalWires.forEach(w => {
+                        w.id = ++idCounter;
+                        w.from.compId = idMap.get(w.from.compId) || w.from.compId;
+                        w.to.compId = idMap.get(w.to.compId) || w.to.compId;
+                    });
+                }
+
+                if (clone.inputMappings) {
+                    clone.inputMappings.forEach(m => {
+                        if (m) m.internalCompId = idMap.get(m.internalCompId) || m.internalCompId;
+                    });
+                }
+                if (clone.outputMappings) {
+                    clone.outputMappings.forEach(m => {
+                        if (m) m.internalCompId = idMap.get(m.internalCompId) || m.internalCompId;
+                    });
+                }
+            }
+            return clone;
+        }
+
+        function addComponent(type) {
+            const worldCenter = screenToWorld(width / 2, height / 2);
+            let snapX = worldCenter.x - COMP_WIDTH / 2 + (Math.random() * 50 - 25);
+            let snapY = worldCenter.y - COMP_HEIGHT / 2 + (Math.random() * 50 - 25);
+            if (settings.gridSnap) {
+                snapX = Math.round(snapX / 20) * 20;
+                snapY = Math.round(snapY / 20) * 20;
+            }
+            const comp = createNewComponent(type, snapX, snapY);
+            components.push(comp);
+            selectSingleComponent(comp);
+            triggerAutoSave();
+        }
+
+        function getTerminalPos(comp, type, index) {
+            const cx = comp.x + comp.width / 2;
+            const cy = comp.y + comp.height / 2;
+            let tx = cx, ty = cy;
+
+            let side = type === 'in' ? 'left' : 'right';
+            if (comp.type === 'IC' && comp.pinLayout) {
+                const layout = type === 'in' ? comp.pinLayout.inputs : comp.pinLayout.outputs;
+                if (layout && layout[index]) side = layout[index].side || side;
+            }
+
+            // Group all pins assigned to this specific side dynamically
+            let pinsOnSide = [];
+            for (let i = 0; i < comp.numInputs; i++) {
+                let s = 'left';
+                if (comp.type === 'IC' && comp.pinLayout && comp.pinLayout.inputs && comp.pinLayout.inputs[i]) s = comp.pinLayout.inputs[i].side;
+                if (s === side) pinsOnSide.push({ type: 'in', index: i });
+            }
+            for (let i = 0; i < comp.numOutputs; i++) {
+                let s = 'right';
+                if (comp.type === 'IC' && comp.pinLayout && comp.pinLayout.outputs && comp.pinLayout.outputs[i]) s = comp.pinLayout.outputs[i].side;
+                if (s === side) pinsOnSide.push({ type: 'out', index: i });
+            }
+
+            const posIndex = pinsOnSide.findIndex(p => p.type === type && p.index === index);
+            const count = pinsOnSide.length;
+            
+            let ratio = (posIndex + 1) / (count + 1);
+            if (comp.type === 'IC' && comp.pinLayout) {
+                const layout = type === 'in' ? comp.pinLayout.inputs[index] : comp.pinLayout.outputs[index];
+                if (layout && layout.pos !== undefined && layout.pos !== null) {
+                    ratio = layout.pos / 100;
+                }
+            }
+
+            if (side === 'left') {
+                tx = comp.x;
+                ty = comp.y + comp.height * ratio;
+            } else if (side === 'right') {
+                tx = comp.x + comp.width;
+                ty = comp.y + comp.height * ratio;
+            } else if (side === 'top') {
+                tx = comp.x + comp.width * ratio;
+                ty = comp.y;
+            } else if (side === 'bottom') {
+                tx = comp.x + comp.width * ratio;
+                ty = comp.y + comp.height;
+            }
+
+            const rad = comp.rotation * Math.PI / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+            const dx = tx - cx;
+            const dy = ty - cy;
+
+            return {
+                x: cx + dx * cos - dy * sin,
+                y: cy + dx * sin + dy * cos
+            };
+        }
+
+        function getHitTerminal(worldX, worldY) {
+            let bestHit = null;
+            let minSubDist = TERMINAL_HIT_RADIUS;
+
+            for (let c of components) {
+                for (let i = 0; i < c.numInputs; i++) {
+                    const pos = getTerminalPos(c, 'in', i);
+                    const dist = Math.hypot(pos.x - worldX, pos.y - worldY);
+                    if (dist < minSubDist) {
+                        minSubDist = dist;
+                        bestHit = { compId: c.id, portIndex: i, type: 'in' };
+                    }
+                }
+                for (let i = 0; i < c.numOutputs; i++) {
+                    const pos = getTerminalPos(c, 'out', i);
+                    const dist = Math.hypot(pos.x - worldX, pos.y - worldY);
+                    if (dist < minSubDist) {
+                        minSubDist = dist;
+                        bestHit = { compId: c.id, portIndex: i, type: 'out' };
+                    }
+                }
+            }
+            return bestHit;
+        }
+
+        function getComponentAtWorld(worldX, worldY) {
+            for (let i = components.length - 1; i >= 0; i--) {
+                const c = components[i];
+                if (worldX >= c.x && worldX <= c.x + c.width &&
+                    worldY >= c.y && worldY <= c.y + c.height) {
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        function connectWire(termA, termB) {
+            const outTerm = termA.type === 'out' ? termA : termB;
+            const inTerm = termA.type === 'in' ? termA : termB;
+
+            if (outTerm.type !== 'out' || inTerm.type !== 'in') return false;
+            if (outTerm.compId === inTerm.compId) return false;
+
+            wires = wires.filter(w => !(w.to.compId === inTerm.compId && w.to.portIndex === inTerm.portIndex));
+
+            wires.push({
+                id: ++idCounter,
+                from: { compId: outTerm.compId, portIndex: outTerm.portIndex },
+                to: { compId: inTerm.compId, portIndex: inTerm.portIndex },
+                value: 0
+            });
+            triggerAutoSave();
+            return true;
+        }
+
+        /**
+         * SYNCHRONOUS PROPAGATION TICK SIMULATION
+         * Multi-stage combinational settling for custom IC blocks, supporting recursion
+         */
+        function stepInternalIcTick(icComp) {
+            if (!icComp.internalComponents) return;
+            const intComps = icComp.internalComponents;
+            const intWires = icComp.internalWires || [];
+
+            // 1. Reset inputs of internal components
+            intComps.forEach(c => c.inputValues.fill(0));
+
+            // 2. Feed IC external inputs into internal carriers (Levers / Buttons)
+            icComp.inputMappings.forEach((map, portIdx) => {
+                if (!map) return;
+                const target = intComps.find(c => c.id === map.internalCompId);
+                if (target) {
+                    const sig = icComp.inputValues[portIdx] || 0;
+                    if (target.type === 'LEVER' || target.type === 'BUTTON') {
+                        target.state = sig;
+                        target.outputValues[0] = sig;
+                        target.nextOutputValues[0] = sig;
+                    } else if (target.inputValues[map.internalPortIndex] !== undefined) {
+                        target.inputValues[map.internalPortIndex] = sig;
+                    }
+                }
+            });
+
+            // 3. Settle combinational logic across internal gate levels
+            const maxIterations = 10;
+            for (let iter = 0; iter < maxIterations; iter++) {
+                intWires.forEach(w => {
+                    const src = intComps.find(c => c.id === w.from.compId);
+                    const dst = intComps.find(c => c.id === w.to.compId);
+                    if (src && dst) {
+                        const sig = src.outputValues[w.from.portIndex] || 0;
+                        dst.inputValues[w.to.portIndex] = sig;
+                        w.value = sig;
+                    }
+                });
+
+                intComps.forEach(c => {
+                    const isMappedInput = icComp.inputMappings.some(m => m && m.internalCompId === c.id);
+                    if (isMappedInput && (c.type === 'LEVER' || c.type === 'BUTTON')) {
+                        return; // Driven by external IC pin
+                    }
+
+                    const i0 = c.inputValues[0] || 0;
+                    const i1 = c.inputValues[1] || 0;
+                    switch (c.type) {
+                        case 'LIGHT': c.state = i0; break;
+                        case 'REPEATER': c.nextOutputValues[0] = i0; break;
+                        case 'DELAY':
+                            if (iter === 0) {
+                                c.delayBuffer.push(i0);
+                                c.nextOutputValues[0] = c.delayBuffer.shift() || 0;
+                            }
+                            break;
+                        case 'NOT':  c.nextOutputValues[0] = i0 ? 0 : 1; break;
+                        case 'AND':  c.nextOutputValues[0] = (i0 && i1) ? 1 : 0; break;
+                        case 'OR':   c.nextOutputValues[0] = (i0 || i1) ? 1 : 0; break;
+                        case 'XOR':  c.nextOutputValues[0] = (i0 !== i1) ? 1 : 0; break;
+                        case 'NAND': c.nextOutputValues[0] = !(i0 && i1) ? 1 : 0; break;
+                        case 'NOR':  c.nextOutputValues[0] = !(i0 || i1) ? 1 : 0; break;
+                        case 'XNOR': c.nextOutputValues[0] = (i0 === i1) ? 1 : 0; break;
+                        case 'IC':
+                            // Recursive processing for nested ICs
+                            stepInternalIcTick(c);
+                            break;
+                    }
+                });
+
+                intComps.forEach(c => {
+                    const isMappedInput = icComp.inputMappings.some(m => m && m.internalCompId === c.id);
+                    if (!isMappedInput) {
+                        for (let i = 0; i < c.numOutputs; i++) {
+                            c.outputValues[i] = c.nextOutputValues[i];
+                        }
+                    }
+                });
+            }
+
+            // 4. Send settled internal outputs directly to external IC output pins
+            icComp.outputMappings.forEach((map, portIdx) => {
+                if (!map) return;
+                const src = intComps.find(c => c.id === map.internalCompId);
+                if (src) {
+                    if (src.type === 'LIGHT') {
+                        icComp.nextOutputValues[portIdx] = src.inputValues[0] || 0;
+                    } else if (src.outputValues[map.internalPortIndex] !== undefined) {
+                        icComp.nextOutputValues[portIdx] = src.outputValues[map.internalPortIndex];
+                    }
+                }
+            });
+        }
+
+        function executeSimulationTick() {
+            currentTickCount++;
+            document.getElementById('hud-tick-count').innerText = currentTickCount;
+
+            components.forEach(c => c.inputValues.fill(0));
+
+            wires.forEach(w => {
+                const src = components.find(c => c.id === w.from.compId);
+                const dst = components.find(c => c.id === w.to.compId);
+                if (src && dst) {
+                    const signal = src.outputValues[w.from.portIndex] || 0;
+                    dst.inputValues[w.to.portIndex] = signal;
+                    w.value = signal;
+                }
+            });
+
+            components.forEach(c => {
+                const i0 = c.inputValues[0] || 0;
+                const i1 = c.inputValues[1] || 0;
+
+                switch (c.type) {
+                    case 'LEVER':
+                        c.nextOutputValues[0] = c.state;
+                        break;
+                    case 'BUTTON':
+                        if (c.pulseRemainingTicks > 0) {
+                            c.pulseRemainingTicks--;
+                            c.nextOutputValues[0] = 1;
+                        } else {
+                            c.nextOutputValues[0] = 0;
+                        }
+                        break;
+                    case 'LIGHT':
+                        c.state = i0;
+                        break;
+                    case 'REPEATER':
+                        c.nextOutputValues[0] = i0;
+                        break;
+                    case 'DELAY':
+                        c.delayBuffer.push(i0);
+                        c.nextOutputValues[0] = c.delayBuffer.shift() || 0;
+                        break;
+                    case 'NOT':
+                        c.nextOutputValues[0] = i0 ? 0 : 1;
+                        break;
+                    case 'AND':
+                        c.nextOutputValues[0] = (i0 && i1) ? 1 : 0;
+                        break;
+                    case 'OR':
+                        c.nextOutputValues[0] = (i0 || i1) ? 1 : 0;
+                        break;
+                    case 'XOR':
+                        c.nextOutputValues[0] = (i0 !== i1) ? 1 : 0;
+                        break;
+                    case 'NAND':
+                        c.nextOutputValues[0] = !(i0 && i1) ? 1 : 0;
+                        break;
+                    case 'NOR':
+                        c.nextOutputValues[0] = !(i0 || i1) ? 1 : 0;
+                        break;
+                    case 'XNOR':
+                        c.nextOutputValues[0] = (i0 === i1) ? 1 : 0;
+                        break;
+                    case 'IC':
+                        stepInternalIcTick(c);
+                        break;
+                }
+            });
+
+            components.forEach(c => {
+                for (let i = 0; i < c.numOutputs; i++) {
+                    c.outputValues[i] = c.nextOutputValues[i];
+                }
+            });
+
+            // Occasional state save for active running simulations
+            if (performance.now() - lastTickSaveTime > 3000) {
+                triggerAutoSave();
+                lastTickSaveTime = performance.now();
+            }
+        }
+
+        function toggleSimulation() {
+            isSimulationRunning = !isSimulationRunning;
+            const playBtn = document.getElementById('btn-play-pause');
+            const iconPause = document.getElementById('icon-pause');
+            const iconPlay = document.getElementById('icon-play');
+
+            if (isSimulationRunning) {
+                playBtn.classList.add('active');
+                iconPause.style.display = 'block';
+                iconPlay.style.display = 'none';
+            } else {
+                playBtn.classList.remove('active');
+                iconPause.style.display = 'none';
+                iconPlay.style.display = 'block';
+            }
+            triggerAutoSave();
+        }
+
+        function stepSingleTick() {
+            executeSimulationTick();
+        }
+
+        /**
+         * GROUPING, SELECTION & CONTEXT MENU
+         */
+        function selectSingleComponent(comp, addToSelection = false, tappedSubElement = null, showMenuImmediately = true) {
+            if (!addToSelection) {
+                selectedComponents.clear();
+            }
+            activeTargetInSelection = tappedSubElement || comp;
+
+            if (comp) {
+                if (comp.groupId) {
+                    components.filter(c => c.groupId === comp.groupId).forEach(c => selectedComponents.add(c.id));
+                } else {
+                    selectedComponents.add(comp.id);
+                }
+            }
+            if (showMenuImmediately) {
+                updateSelectionMenu();
+            }
+        }
+
+        function groupSelected() {
+            if (selectedComponents.size < 2) return;
+            const newGroupId = ++groupIdCounter;
+            selectedComponents.forEach(id => {
+                const c = components.find(item => item.id === id);
+                if (c) c.groupId = newGroupId;
+            });
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        function ungroupSelected() {
+            selectedComponents.forEach(id => {
+                const c = components.find(item => item.id === id);
+                if (c) c.groupId = null;
+            });
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        function duplicateSelected() {
+            if (selectedComponents.size === 0) return;
+            const selectedList = components.filter(c => selectedComponents.has(c.id));
+            const oldToNewMap = new Map();
+            const groupRemap = new Map();
+            const newlyCreated = [];
+
+            selectedList.forEach(oldComp => {
+                const clone = deepCloneComponent(oldComp, 40, 40);
+                
+                // Remap group IDs cleanly
+                if (oldComp.groupId) {
+                    if (!groupRemap.has(oldComp.groupId)) {
+                        groupRemap.set(oldComp.groupId, ++groupIdCounter);
+                    }
+                    clone.groupId = groupRemap.get(oldComp.groupId);
+                }
+
+                components.push(clone);
+                oldToNewMap.set(oldComp.id, clone.id);
+                newlyCreated.push(clone);
+            });
+
+            wires.forEach(wire => {
+                if (oldToNewMap.has(wire.from.compId) && oldToNewMap.has(wire.to.compId)) {
+                    wires.push({
+                        id: ++idCounter,
+                        from: { compId: oldToNewMap.get(wire.from.compId), portIndex: wire.from.portIndex },
+                        to: { compId: oldToNewMap.get(wire.to.compId), portIndex: wire.to.portIndex },
+                        value: wire.value
+                    });
+                }
+            });
+
+            selectedComponents.clear();
+            newlyCreated.forEach(c => selectedComponents.add(c.id));
+            activeTargetInSelection = newlyCreated[0] || null;
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        function deleteSelected() {
+            selectedComponents.forEach(id => {
+                components = components.filter(c => c.id !== id);
+                wires = wires.filter(w => w.from.compId !== id && w.to.compId !== id);
+            });
+            selectedComponents.clear();
+            activeTerminal = null;
+            activeTargetInSelection = null;
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        function rotateSelected() {
+            selectedComponents.forEach(id => {
+                const c = components.find(item => item.id === id);
+                if (c) c.rotation = (c.rotation + 90) % 360;
+            });
+            triggerAutoSave();
+        }
+
+        function activateSelected() {
+            let target = activeTargetInSelection;
+            if (!target || (target.type !== 'LEVER' && target.type !== 'BUTTON')) {
+                const sel = components.filter(c => selectedComponents.has(c.id));
+                target = sel.find(c => c.type === 'LEVER' || c.type === 'BUTTON');
+            }
+
+            if (target) {
+                if (target.type === 'LEVER') {
+                    target.state = target.state ? 0 : 1;
+                    target.nextOutputValues[0] = target.state;
+                    target.outputValues[0] = target.state;
+                } else if (target.type === 'BUTTON') {
+                    target.pulseRemainingTicks = Math.max(2, Math.round(settings.tps * 0.35));
+                    target.nextOutputValues[0] = 1;
+                    target.outputValues[0] = 1;
+                }
+                triggerAutoSave();
+            }
+        }
+
+        function configureSelectedDelay() {
+            const list = components.filter(c => selectedComponents.has(c.id) && c.type === 'DELAY');
+            if (list.length === 0) return;
+            document.getElementById('input-delay-ticks').value = list[0].delayTicks;
+            document.getElementById('delayModal').classList.add('open');
+        }
+
+        function saveDelayConfig() {
+            const val = Math.max(1, Math.min(100, parseInt(document.getElementById('input-delay-ticks').value) || 4));
+            components.filter(c => selectedComponents.has(c.id) && c.type === 'DELAY').forEach(c => {
+                c.delayTicks = val;
+                c.delayBuffer = new Array(val).fill(0);
+            });
+            closeDelayModal();
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        function closeDelayModal() {
+            document.getElementById('delayModal').classList.remove('open');
+        }
+
+        function updateSelectionMenu() {
+            const menu = document.getElementById('selectionMenu');
+            if (icOrderMode !== null || isDraggingSelection || selectedComponents.size === 0) {
+                menu.style.display = 'none';
+                return;
+            }
+
+            const selComps = components.filter(c => selectedComponents.has(c.id));
+            if (selComps.length === 0) {
+                menu.style.display = 'none';
+                return;
+            }
+
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            selComps.forEach(c => {
+                minX = Math.min(minX, c.x);
+                minY = Math.min(minY, c.y);
+                maxX = Math.max(maxX, c.x + c.width);
+                maxY = Math.max(maxY, c.y + c.height);
+            });
+
+            const screenTopLeft = worldToScreen(minX, minY);
+            const screenBottomRight = worldToScreen(maxX, maxY);
+
+            const chipActivate = document.getElementById('chip-activate');
+            const chipActivateLabel = document.getElementById('chip-activate-label');
+            const chipDelay = document.getElementById('chip-delay-cfg');
+            const chipMakeIc = document.getElementById('chip-make-ic');
+            const chipUnpackIc = document.getElementById('chip-unpack-ic');
+            const chipGroup = document.getElementById('chip-group');
+            const chipUngroup = document.getElementById('chip-ungroup');
+
+            const isGroup = selComps.length > 1 || (selComps.length === 1 && selComps[0].groupId != null);
+            if (isGroup) {
+                if (activeTargetInSelection && (activeTargetInSelection.type === 'LEVER' || activeTargetInSelection.type === 'BUTTON')) {
+                    chipActivate.style.display = 'flex';
+                    chipActivateLabel.innerText = activeTargetInSelection.type === 'LEVER' ? 'Toggle Lever' : 'Press Button';
+                } else {
+                    chipActivate.style.display = 'none';
+                }
+            } else {
+                const single = selComps[0];
+                if (single.type === 'LEVER' || single.type === 'BUTTON') {
+                    chipActivate.style.display = 'flex';
+                    chipActivateLabel.innerText = single.type === 'LEVER' ? 'Toggle Lever' : 'Press Button';
+                } else {
+                    chipActivate.style.display = 'none';
+                }
+            }
+
+            const delayComp = selComps.find(c => c.type === 'DELAY');
+            if (delayComp) {
+                chipDelay.style.display = 'flex';
+                document.getElementById('chip-delay-val').innerText = delayComp.delayTicks;
+            } else {
+                chipDelay.style.display = 'none';
+            }
+
+            const hasMultiple = selComps.length >= 2;
+            chipMakeIc.style.display = hasMultiple ? 'flex' : 'none';
+
+            const hasIc = selComps.length === 1 && selComps[0].type === 'IC' && selComps[0].internalComponents;
+            chipUnpackIc.style.display = hasIc ? 'flex' : 'none';
+
+            const hasGrouped = selComps.some(c => c.groupId != null);
+            chipUngroup.style.display = hasGrouped ? 'flex' : 'none';
+            chipGroup.style.display = (selComps.length > 1 && !selComps.every(c => c.groupId && c.groupId === selComps[0].groupId)) ? 'flex' : 'none';
+
+            menu.style.display = 'flex';
+
+            const menuWidth = menu.offsetWidth || 155;
+            const menuHeight = menu.offsetHeight || 220;
+
+            const pad = 12;
+            const topBarHeight = 56;
+            const bottomHudHeight = 65;
+
+            let posX = screenBottomRight.x + 14;
+            let posY = screenTopLeft.y;
+
+            if (posX + menuWidth > width - pad) {
+                posX = screenTopLeft.x - menuWidth - 14;
+            }
+            if (posX < pad) {
+                posX = Math.max(pad, Math.min(width - menuWidth - pad, (width - menuWidth) / 2));
+                if (screenBottomRight.y + menuHeight + pad < height - bottomHudHeight) {
+                    posY = screenBottomRight.y + 12;
+                } else {
+                    posY = Math.max(topBarHeight + pad, screenTopLeft.y - menuHeight - 12);
+                }
+            }
+
+            posY = Math.max(topBarHeight + pad, Math.min(height - bottomHudHeight - menuHeight - pad, posY));
+
+            menu.style.left = `${Math.round(posX)}px`;
+            menu.style.top = `${Math.round(posY)}px`;
+        }
+
+        /**
+         * CUSTOM CIRCUIT BLOCK (IC) MODAL & PACKAGING LOGIC
+         */
+        let pendingIcCandidates = [];
+        let icConfigInputs = [];
+        let icConfigOutputs = [];
+
+        function openCreateIcModal() {
+            pendingIcCandidates = components.filter(c => selectedComponents.has(c.id));
+            if (pendingIcCandidates.length < 2) return;
+
+            totalIcInputsInGroup = pendingIcCandidates.filter(c => c.type === 'LEVER' || c.type === 'BUTTON');
+            totalIcOutputsInGroup = pendingIcCandidates.filter(c => c.type === 'LIGHT');
+
+            orderedIcInputs = [];
+            orderedIcOutputs = [];
+
+            if (totalIcInputsInGroup.length > 0) {
+                startIcPortOrdering('inputs');
+            } else if (totalIcOutputsInGroup.length > 0) {
+                startIcPortOrdering('outputs');
+            } else {
+                buildIcModalFromOrderedElements([], []);
+            }
+        }
+
+        function startIcPortOrdering(mode) {
+            icOrderMode = mode;
+            document.getElementById('selectionMenu').style.display = 'none';
+            const banner = document.getElementById('icSelectionBanner');
+            const prompt = document.getElementById('icSelectionPrompt');
+
+            banner.style.display = 'flex';
+            if (mode === 'inputs') {
+                prompt.innerHTML = `Click inputs (levers & buttons) top to bottom: <strong style="color:#ffffff;" id="icOrderedCount">${orderedIcInputs.length}</strong> / <span id="icTotalCount">${totalIcInputsInGroup.length}</span> selected`;
+            } else if (mode === 'outputs') {
+                prompt.innerHTML = `Click output lights top to bottom: <strong style="color:#ffffff;" id="icOrderedCount">${orderedIcOutputs.length}</strong> / <span id="icTotalCount">${totalIcOutputsInGroup.length}</span> selected`;
+            }
+        }
+
+        function handleIcPortClick(comp) {
+            if (!icOrderMode) return;
+
+            if (icOrderMode === 'inputs') {
+                if (comp.type !== 'LEVER' && comp.type !== 'BUTTON') return;
+                const existingIdx = orderedIcInputs.findIndex(item => item.id === comp.id);
+                if (existingIdx !== -1) {
+                    orderedIcInputs.splice(existingIdx, 1);
+                } else {
+                    orderedIcInputs.push(comp);
+                }
+                const cnt = document.getElementById('icOrderedCount');
+                if (cnt) cnt.innerText = orderedIcInputs.length;
+
+                if (orderedIcInputs.length === totalIcInputsInGroup.length) {
+                    setTimeout(() => finishCurrentIcStep(), 180);
+                }
+            } else if (icOrderMode === 'outputs') {
+                if (comp.type !== 'LIGHT') return;
+                const existingIdx = orderedIcOutputs.findIndex(item => item.id === comp.id);
+                if (existingIdx !== -1) {
+                    orderedIcOutputs.splice(existingIdx, 1);
+                } else {
+                    orderedIcOutputs.push(comp);
+                }
+                const cnt = document.getElementById('icOrderedCount');
+                if (cnt) cnt.innerText = orderedIcOutputs.length;
+
+                if (orderedIcOutputs.length === totalIcOutputsInGroup.length) {
+                    setTimeout(() => finishCurrentIcStep(), 180);
+                }
+            }
+        }
+
+        function finishCurrentIcStep() {
+            if (icOrderMode === 'inputs') {
+                const unclickedInputs = totalIcInputsInGroup.filter(i => !orderedIcInputs.some(o => o.id === i.id));
+                unclickedInputs.sort((a, b) => a.y - b.y);
+                orderedIcInputs = [...orderedIcInputs, ...unclickedInputs];
+
+                if (totalIcOutputsInGroup.length > 0) {
+                    startIcPortOrdering('outputs');
+                    return;
+                }
+            } else if (icOrderMode === 'outputs') {
+                const unclickedOutputs = totalIcOutputsInGroup.filter(o => !orderedIcOutputs.some(item => item.id === o.id));
+                unclickedOutputs.sort((a, b) => a.y - b.y);
+                orderedIcOutputs = [...orderedIcOutputs, ...unclickedOutputs];
+            }
+
+            icOrderMode = null;
+            document.getElementById('icSelectionBanner').style.display = 'none';
+            buildIcModalFromOrderedElements(orderedIcInputs, orderedIcOutputs);
+        }
+
+        function cancelIcPortSelection() {
+            icOrderMode = null;
+            orderedIcInputs = [];
+            orderedIcOutputs = [];
+            document.getElementById('icSelectionBanner').style.display = 'none';
+            updateSelectionMenu();
+        }
+
+        function buildIcModalFromOrderedElements(inputsList, outputsList) {
+            icConfigInputs = [];
+            icConfigOutputs = [];
+
+            inputsList.forEach((inpComp, idx) => {
+                const defaultLabel = inpComp.type === 'LEVER' ? 'LEVER' : 'BUTTON';
+                icConfigInputs.push({
+                    name: inpComp.name && inpComp.name !== defaultLabel ? inpComp.name : `IN_${idx + 1}`,
+                    compId: inpComp.id,
+                    portIndex: 0,
+                    side: 'left',
+                    pos: Math.round((idx+1)/(inputsList.length+1)*100)
+                });
+            });
+
+            outputsList.forEach((outComp, idx) => {
+                icConfigOutputs.push({
+                    name: outComp.name && outComp.name !== 'LIGHT' ? outComp.name : `OUT_${idx + 1}`,
+                    compId: outComp.id,
+                    portIndex: 0,
+                    side: 'right',
+                    pos: Math.round((idx+1)/(outputsList.length+1)*100)
+                });
+            });
+
+            if (icConfigInputs.length === 0) {
+                const selIds = new Set(pendingIcCandidates.map(c => c.id));
+                wires.forEach(w => {
+                    if (!selIds.has(w.from.compId) && selIds.has(w.to.compId)) {
+                        const toComp = pendingIcCandidates.find(c => c.id === w.to.compId);
+                        if (toComp && !icConfigInputs.some(p => p.compId === toComp.id && p.portIndex === w.to.portIndex)) {
+                            icConfigInputs.push({
+                                name: `${toComp.name}_in${w.to.portIndex}`,
+                                compId: toComp.id,
+                                portIndex: w.to.portIndex,
+                                side: 'left',
+                                pos: 50
+                            });
+                        }
+                    }
+                });
+                icConfigInputs.forEach((p, i) => p.pos = Math.round((i+1)/(icConfigInputs.length+1)*100));
+            }
+
+            if (icConfigOutputs.length === 0) {
+                const selIds = new Set(pendingIcCandidates.map(c => c.id));
+                wires.forEach(w => {
+                    if (selIds.has(w.from.compId) && !selIds.has(w.to.compId)) {
+                        const fromComp = pendingIcCandidates.find(c => c.id === w.from.compId);
+                        if (fromComp && !icConfigOutputs.some(p => p.compId === fromComp.id && p.portIndex === w.from.portIndex)) {
+                            icConfigOutputs.push({
+                                name: `${fromComp.name}_out${w.from.portIndex}`,
+                                compId: fromComp.id,
+                                portIndex: w.from.portIndex,
+                                side: 'right',
+                                pos: 50
+                            });
+                        }
+                    }
+                });
+                icConfigOutputs.forEach((p, i) => p.pos = Math.round((i+1)/(icConfigOutputs.length+1)*100));
+            }
+
+            renderIcPortList();
+            document.getElementById('ic-name-input').value = `Circuit_${groupIdCounter}`;
+            // Base sizes dynamically on pin counts
+            document.getElementById('ic-height-input').value = Math.max(140, (Math.max(icConfigInputs.length, icConfigOutputs.length) + 1) * 28);
+            document.getElementById('icModal').classList.add('open');
+        }
+
+        function renderIcPortList() {
+            const inContainer = document.getElementById('ic-inputs-list');
+            const outContainer = document.getElementById('ic-outputs-list');
+
+            inContainer.innerHTML = icConfigInputs.map((port, idx) => `
+                <div class="ic-port-row">
+                    <span style="font-size: 10px; font-family: monospace; color: #34d399; width: 1rem;">${idx + 1}</span>
+                    <input type="text" value="${port.name}" class="prompt-input" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; flex: 1;" onchange="icConfigInputs[${idx}].name = this.value">
+                    <select class="prompt-input" style="font-size: 0.7rem; padding: 0.15rem; width: 65px;" onchange="icConfigInputs[${idx}].side = this.value">
+                        <option value="left" ${port.side === 'left' ? 'selected' : ''}>Left</option>
+                        <option value="right" ${port.side === 'right' ? 'selected' : ''}>Right</option>
+                        <option value="top" ${port.side === 'top' ? 'selected' : ''}>Top</option>
+                        <option value="bottom" ${port.side === 'bottom' ? 'selected' : ''}>Bottom</option>
+                    </select>
+                    <div style="display: flex; flex-direction: column; align-items: center; width: 50px;">
+                        <span style="font-size: 8px; color: #9ca3af;">Pos %</span>
+                        <input type="range" class="range-slider" style="width: 100%; height: 4px;" min="0" max="100" value="${port.pos !== undefined ? port.pos : Math.round((idx+1)/(icConfigInputs.length+1)*100)}" onchange="icConfigInputs[${idx}].pos = parseInt(this.value)">
+                    </div>
+                    <button style="background: none; border: none; color: #f87171; cursor: pointer; font-size: 1rem; padding: 0 0.25rem;" onclick="removeIcPort('inputs', ${idx})">&times;</button>
+                </div>
+            `).join('') || '<div style="color: #6b7280; font-style: italic; font-size: 11px;">No input levers/buttons mapped</div>';
+
+            outContainer.innerHTML = icConfigOutputs.map((port, idx) => `
+                <div class="ic-port-row">
+                    <span style="font-size: 10px; font-family: monospace; color: #fbbf24; width: 1rem;">${idx + 1}</span>
+                    <input type="text" value="${port.name}" class="prompt-input" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; flex: 1;" onchange="icConfigOutputs[${idx}].name = this.value">
+                    <select class="prompt-input" style="font-size: 0.7rem; padding: 0.15rem; width: 65px;" onchange="icConfigOutputs[${idx}].side = this.value">
+                        <option value="left" ${port.side === 'left' ? 'selected' : ''}>Left</option>
+                        <option value="right" ${port.side === 'right' ? 'selected' : ''}>Right</option>
+                        <option value="top" ${port.side === 'top' ? 'selected' : ''}>Top</option>
+                        <option value="bottom" ${port.side === 'bottom' ? 'selected' : ''}>Bottom</option>
+                    </select>
+                    <div style="display: flex; flex-direction: column; align-items: center; width: 50px;">
+                        <span style="font-size: 8px; color: #9ca3af;">Pos %</span>
+                        <input type="range" class="range-slider" style="width: 100%; height: 4px;" min="0" max="100" value="${port.pos !== undefined ? port.pos : Math.round((idx+1)/(icConfigOutputs.length+1)*100)}" onchange="icConfigOutputs[${idx}].pos = parseInt(this.value)">
+                    </div>
+                    <button style="background: none; border: none; color: #f87171; cursor: pointer; font-size: 1rem; padding: 0 0.25rem;" onclick="removeIcPort('outputs', ${idx})">&times;</button>
+                </div>
+            `).join('') || '<div style="color: #6b7280; font-style: italic; font-size: 11px;">No output lights mapped</div>';
+        }
+
+        function addIcPortRow(direction) {
+            if (pendingIcCandidates.length === 0) return;
+            const first = pendingIcCandidates[0];
+            if (direction === 'inputs') {
+                icConfigInputs.push({ name: `IN_${icConfigInputs.length + 1}`, compId: first.id, portIndex: 0, side: 'left', pos: 50 });
+                icConfigInputs.forEach((p, i) => p.pos = Math.round((i+1)/(icConfigInputs.length+1)*100));
+            } else {
+                icConfigOutputs.push({ name: `OUT_${icConfigOutputs.length + 1}`, compId: first.id, portIndex: 0, side: 'right', pos: 50 });
+                icConfigOutputs.forEach((p, i) => p.pos = Math.round((i+1)/(icConfigOutputs.length+1)*100));
+            }
+            renderIcPortList();
+        }
+
+        function removeIcPort(direction, index) {
+            if (direction === 'inputs') icConfigInputs.splice(index, 1);
+            else icConfigOutputs.splice(index, 1);
+            renderIcPortList();
+        }
+
+        function closeIcModal() {
+            document.getElementById('icModal').classList.remove('open');
+        }
+
+        function submitCreateIc() {
+            if (pendingIcCandidates.length === 0) return;
+            const icName = document.getElementById('ic-name-input').value.trim() || 'Custom IC';
+            const customWidth = parseInt(document.getElementById('ic-width-input').value) || 120;
+            const customHeight = parseInt(document.getElementById('ic-height-input').value) || 140;
+            const groupSet = new Set(pendingIcCandidates.map(c => c.id));
+
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            pendingIcCandidates.forEach(c => {
+                minX = Math.min(minX, c.x);
+                minY = Math.min(minY, c.y);
+                maxX = Math.max(maxX, c.x + c.width);
+                maxY = Math.max(maxY, c.y + c.height);
+            });
+            const centerX = (minX + maxX) / 2;
+            const centerY = (minY + maxY) / 2;
+
+            const internalWires = [];
+            const externalWiresToRewire = [];
+
+            wires.forEach(w => {
+                const isFromInGroup = groupSet.has(w.from.compId);
+                const isToInGroup = groupSet.has(w.to.compId);
+                if (isFromInGroup && isToInGroup) {
+                    internalWires.push(w);
+                } else if (isFromInGroup || isToInGroup) {
+                    externalWiresToRewire.push(w);
+                }
+            });
+
+            const inputMappings = icConfigInputs.map(p => ({ internalCompId: p.compId, internalPortIndex: p.portIndex }));
+            const outputMappings = icConfigOutputs.map(p => ({ internalCompId: p.compId, internalPortIndex: p.portIndex }));
+            const pinLayout = {
+                inputs: icConfigInputs.map((p, i) => ({ side: p.side || 'left', pos: p.pos !== undefined ? p.pos : 50, index: i })),
+                outputs: icConfigOutputs.map((p, i) => ({ side: p.side || 'right', pos: p.pos !== undefined ? p.pos : 50, index: i }))
+            };
+
+            const icComp = createNewComponent('IC', centerX - customWidth / 2, centerY - customHeight / 2, {
+                name: icName,
+                width: Math.max(60, customWidth),
+                height: Math.max(60, customHeight),
+                numInputs: icConfigInputs.length,
+                numOutputs: icConfigOutputs.length,
+                inputPortNames: icConfigInputs.map(p => p.name),
+                outputPortNames: icConfigOutputs.map(p => p.name),
+                inputMappings: inputMappings,
+                outputMappings: outputMappings,
+                internalComponents: pendingIcCandidates,
+                internalWires: internalWires,
+                pinLayout: pinLayout
+            });
+
+            // Deep clone logic already ensures the IC is saved immutably to the custom library
+            saveToIcLibrary(icComp);
+
+            components = components.filter(c => !groupSet.has(c.id));
+            wires = wires.filter(w => !(groupSet.has(w.from.compId) && groupSet.has(w.to.compId)));
+
+            components.push(icComp);
+
+            externalWiresToRewire.forEach(w => {
+                if (groupSet.has(w.to.compId)) {
+                    const inPinIdx = inputMappings.findIndex(m => m.internalCompId === w.to.compId && m.internalPortIndex === w.to.portIndex);
+                    if (inPinIdx !== -1) {
+                        w.to.compId = icComp.id;
+                        w.to.portIndex = inPinIdx;
+                    }
+                }
+                if (groupSet.has(w.from.compId)) {
+                    const outPinIdx = outputMappings.findIndex(m => m.internalCompId === w.from.compId && m.internalPortIndex === w.from.portIndex);
+                    if (outPinIdx !== -1) {
+                        w.from.compId = icComp.id;
+                        w.from.portIndex = outPinIdx;
+                    }
+                }
+            });
+
+            closeIcModal();
+            selectSingleComponent(icComp);
+            triggerAutoSave();
+        }
+
+        function unpackSelectedIc() {
+            const selComps = components.filter(c => selectedComponents.has(c.id));
+            if (selComps.length !== 1 || selComps[0].type !== 'IC' || !selComps[0].internalComponents) return;
+
+            const icComp = selComps[0];
+            const unpackedComps = icComp.internalComponents;
+            const unpackedWires = icComp.internalWires || [];
+
+            unpackedComps.forEach(c => components.push(c));
+            unpackedWires.forEach(w => wires.push(w));
+
+            wires.forEach(w => {
+                if (w.to.compId === icComp.id) {
+                    const map = icComp.inputMappings[w.to.portIndex];
+                    if (map) {
+                        w.to.compId = map.internalCompId;
+                        w.to.portIndex = map.internalPortIndex;
+                    }
+                }
+                if (w.from.compId === icComp.id) {
+                    const map = icComp.outputMappings[w.from.portIndex];
+                    if (map) {
+                        w.from.compId = map.internalCompId;
+                        w.from.portIndex = map.internalPortIndex;
+                    }
+                }
+            });
+
+            components = components.filter(c => c.id !== icComp.id);
+
+            const newGroupId = ++groupIdCounter;
+            selectedComponents.clear();
+            unpackedComps.forEach(c => {
+                c.groupId = newGroupId;
+                selectedComponents.add(c.id);
+            });
+            activeTargetInSelection = unpackedComps[0] || null;
+            updateSelectionMenu();
+            triggerAutoSave();
+        }
+
+        /**
+         * CANVAS DRAWING & RENDER ENGINE
+         */
+        function drawWirePath(start, end, isActive, isTemporary = false) {
+            ctx.beginPath();
+            ctx.moveTo(start.x, start.y);
+            const cpOffset = Math.abs(end.x - start.x) / 2 + 25;
+            ctx.bezierCurveTo(
+                start.x + cpOffset, start.y,
+                end.x - cpOffset, end.y,
+                end.x, end.y
+            );
+
+            if (isTemporary) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([5, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                return;
+            }
+
+            const activeColor = getActiveWireColor();
+            const glowColor = getGlowWireColor();
+
+            if (isActive) {
+                if (settings.wireGlow) {
+                    ctx.strokeStyle = glowColor;
+                    ctx.lineWidth = 8;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = activeColor;
+                ctx.lineWidth = 3.5;
+            } else {
+                ctx.strokeStyle = '#434a59';
+                ctx.lineWidth = 2.2;
+            }
+            ctx.stroke();
+        }
+
+        function draw() {
+            ctx.resetTransform();
+            ctx.clearRect(0, 0, width, height);
+
+            const gridSize = 32 * camera.scale;
+            const offsetX = camera.x % gridSize;
+            const offsetY = camera.y % gridSize;
+
+            ctx.strokeStyle = '#181b22';
+            ctx.lineWidth = 1;
+            for (let x = offsetX; x < width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = offsetY; y < height; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            ctx.save();
+            ctx.translate(camera.x, camera.y);
+            ctx.scale(camera.scale, camera.scale);
+
+            // 1. Group Outline Enclosures
+            const groups = new Map();
+            components.forEach(c => {
+                if (c.groupId) {
+                    if (!groups.has(c.groupId)) groups.set(c.groupId, []);
+                    groups.get(c.groupId).push(c);
+                }
+            });
+
+            groups.forEach((groupComps, gId) => {
+                let gMinX = Infinity, gMinY = Infinity, gMaxX = -Infinity, gMaxY = -Infinity;
+                groupComps.forEach(c => {
+                    gMinX = Math.min(gMinX, c.x);
+                    gMinY = Math.min(gMinY, c.y);
+                    gMaxX = Math.max(gMaxX, c.x + c.width);
+                    gMaxY = Math.max(gMaxY, c.y + c.height);
+                });
+                const pad = 12;
+                ctx.strokeStyle = 'rgba(99, 102, 241, 0.45)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 6]);
+                ctx.fillStyle = 'rgba(99, 102, 241, 0.05)';
+                ctx.beginPath();
+                ctx.roundRect(gMinX - pad, gMinY - pad, (gMaxX - gMinX) + pad * 2, (gMaxY - gMinY) + pad * 2, 12);
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(129, 140, 248, 0.8)';
+                ctx.font = '600 11px sans-serif';
+                ctx.fillText(`GROUP #${gId}`, gMinX - pad + 6, gMinY - pad - 4);
+            });
+
+            // 2. Existing Wires
+            wires.forEach(wire => {
+                const fromComp = components.find(c => c.id === wire.from.compId);
+                const toComp = components.find(c => c.id === wire.to.compId);
+                if (!fromComp || !toComp) return;
+
+                const start = getTerminalPos(fromComp, 'out', wire.from.portIndex);
+                const end = getTerminalPos(toComp, 'in', wire.to.portIndex);
+                drawWirePath(start, end, wire.value === 1);
+            });
+
+            // 3. Active Real-time Wire Preview
+            if (activeTerminal) {
+                const actComp = components.find(c => c.id === activeTerminal.compId);
+                if (actComp) {
+                    const start = getTerminalPos(actComp, activeTerminal.type, activeTerminal.portIndex);
+                    const pointerWorld = screenToWorld(wireDragCurrentScreen.x, wireDragCurrentScreen.y);
+                    if (activeTerminal.type === 'out') {
+                        drawWirePath(start, pointerWorld, true, true);
+                    } else {
+                        drawWirePath(pointerWorld, start, true, true);
+                    }
+                }
+            }
+
+            // 4. Components
+            components.forEach(c => {
+                try {
+                    const cx = c.x + c.width / 2;
+                    const cy = c.y + c.height / 2;
+                    const isSelected = selectedComponents.has(c.id);
+
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(c.rotation * Math.PI / 180);
+                    ctx.translate(-cx, -cy);
+                if (isSelected) {
+                    ctx.shadowColor = '#34d399';
+                    ctx.shadowBlur = 18;
+                    ctx.strokeStyle = '#34d399';
+                    ctx.lineWidth = 3;
+                } else {
+                    ctx.strokeStyle = '#2d3342';
+                    ctx.lineWidth = 1.5;
+                }
+
+                ctx.fillStyle = GateSpecs[c.type] ? GateSpecs[c.type].color : '#2563eb';
+                ctx.beginPath();
+                ctx.roundRect(c.x, c.y, c.width, c.height, 12);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Specific visual graphics
+                if (c.type === 'LEVER') {
+                    ctx.fillStyle = c.state ? getActiveWireColor() : '#1e2430';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy + 22, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // IC Input Selection Badge
+                    if (icOrderMode === 'inputs') {
+                        const orderIdx = orderedIcInputs.findIndex(l => l.id === c.id);
+                        if (orderIdx !== -1) {
+                            ctx.fillStyle = '#38bdf8';
+                            ctx.beginPath();
+                            ctx.arc(c.x + 18, c.y + 18, 12, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#0f172a';
+                            ctx.font = 'bold 12px sans-serif';
+                            ctx.fillText(`${orderIdx + 1}`, c.x + 18, c.y + 18);
+                        } else {
+                            ctx.strokeStyle = '#38bdf8';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([3, 3]);
+                            ctx.strokeRect(c.x - 4, c.y - 4, c.width + 8, c.height + 8);
+                            ctx.setLineDash([]);
+                        }
+                    }
+                } else if (c.type === 'BUTTON') {
+                    const isPulsing = c.pulseRemainingTicks > 0;
+                    ctx.fillStyle = isPulsing ? getActiveWireColor() : '#ef4444';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy + 22, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // IC Input Selection Badge for Button
+                    if (icOrderMode === 'inputs') {
+                        const orderIdx = orderedIcInputs.findIndex(b => b.id === c.id);
+                        if (orderIdx !== -1) {
+                            ctx.fillStyle = '#38bdf8';
+                            ctx.beginPath();
+                            ctx.arc(c.x + 18, c.y + 18, 12, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#0f172a';
+                            ctx.font = 'bold 12px sans-serif';
+                            ctx.fillText(`${orderIdx + 1}`, c.x + 18, c.y + 18);
+                        } else {
+                            ctx.strokeStyle = '#38bdf8';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([3, 3]);
+                            ctx.strokeRect(c.x - 4, c.y - 4, c.width + 8, c.height + 8);
+                            ctx.setLineDash([]);
+                        }
+                    }
+                } else if (c.type === 'LIGHT') {
+                    const isOn = c.state === 1;
+                    ctx.fillStyle = isOn ? '#facc15' : '#1f242e';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy + 20, 15, 0, Math.PI * 2);
+                    if (isOn) {
+                        ctx.shadowColor = '#fde047';
+                        ctx.shadowBlur = 24;
+                    }
+                    ctx.fill();
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    // IC Output Selection Badge for Light
+                    if (icOrderMode === 'outputs') {
+                        const orderIdx = orderedIcOutputs.findIndex(l => l.id === c.id);
+                        if (orderIdx !== -1) {
+                            ctx.fillStyle = '#fbbf24';
+                            ctx.beginPath();
+                            ctx.arc(c.x + 18, c.y + 18, 12, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#451a03';
+                            ctx.font = 'bold 12px sans-serif';
+                            ctx.fillText(`${orderIdx + 1}`, c.x + 18, c.y + 18);
+                        } else {
+                            ctx.strokeStyle = '#fbbf24';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([3, 3]);
+                            ctx.strokeRect(c.x - 4, c.y - 4, c.width + 8, c.height + 8);
+                            ctx.setLineDash([]);
+                        }
+                    }
+                } else if (c.type === 'DELAY') {
+                    const slots = Math.min(6, c.delayTicks);
+                    const slotWidth = (c.width - 24) / slots;
+                    const startX = c.x + 12;
+                    const startY = cy + 12;
+
+                    for (let s = 0; s < slots; s++) {
+                        const bitVal = c.delayBuffer[s] || 0;
+                        ctx.fillStyle = bitVal ? getActiveWireColor() : '#111827';
+                        ctx.strokeStyle = '#374151';
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.roundRect(startX + s * slotWidth, startY, slotWidth - 3, 16, 3);
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.restore();
+
+                // Component Name / Label (Rendered upright)
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const labelText = c.name || (GateSpecs[c.type] ? GateSpecs[c.type].label : c.type);
+                ctx.fillText(labelText, cx, cy - 14);
+
+                if (c.type === 'IC') {
+                    ctx.font = '600 10px monospace';
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillText(`CUSTOM IC`, cx, cy + 18);
+                } else if (c.type === 'DELAY') {
+                    ctx.font = '500 10px sans-serif';
+                    ctx.fillStyle = '#9ca3af';
+                    ctx.fillText(`${c.delayTicks} ticks delay`, cx, cy + 38);
+                } else if (c.type !== 'LEVER' && c.type !== 'BUTTON' && c.type !== 'LIGHT') {
+                    ctx.font = '500 10px sans-serif';
+                    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                    ctx.fillText('1-tick delay', cx, cy + 20);
+                }
+
+                // Terminals & Pin Port Labels
+                // Inputs (Circles)
+                for (let i = 0; i < c.numInputs; i++) {
+                    const pos = getTerminalPos(c, 'in', i);
+                    const isHigh = c.inputValues[i] === 1;
+                    ctx.fillStyle = isHigh ? getActiveWireColor() : '#1f242d';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, TERMINAL_RADIUS, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    if (c.type === 'IC' && c.inputPortNames && c.inputPortNames[i]) {
+                        ctx.font = '9px monospace';
+                        ctx.fillStyle = '#94a3b8';
+                        if (pos.x < cx - c.width/3) { ctx.textAlign = 'left'; ctx.fillText(c.inputPortNames[i], pos.x + 12, pos.y + 3); }
+                        else if (pos.x > cx + c.width/3) { ctx.textAlign = 'right'; ctx.fillText(c.inputPortNames[i], pos.x - 12, pos.y + 3); }
+                        else if (pos.y < cy) { ctx.textAlign = 'center'; ctx.fillText(c.inputPortNames[i], pos.x, pos.y + 16); }
+                        else { ctx.textAlign = 'center'; ctx.fillText(c.inputPortNames[i], pos.x, pos.y - 12); }
+                    }
+
+                    if (activeTerminal && activeTerminal.compId === c.id && activeTerminal.type === 'in' && activeTerminal.portIndex === i) {
+                        ctx.strokeStyle = '#38bdf8';
+                        ctx.lineWidth = 4;
+                        ctx.stroke();
+                    }
+                }
+
+                // Outputs (Squares)
+                for (let i = 0; i < c.numOutputs; i++) {
+                    const pos = getTerminalPos(c, 'out', i);
+                    const isHigh = c.outputValues[i] === 1;
+                    ctx.fillStyle = isHigh ? getActiveWireColor() : '#1f242d';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.rect(pos.x - TERMINAL_RADIUS, pos.y - TERMINAL_RADIUS, TERMINAL_RADIUS * 2, TERMINAL_RADIUS * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    if (c.type === 'IC' && c.outputPortNames && c.outputPortNames[i]) {
+                        ctx.font = '9px monospace';
+                        ctx.fillStyle = '#94a3b8';
+                        if (pos.x < cx - c.width/3) { ctx.textAlign = 'left'; ctx.fillText(c.outputPortNames[i], pos.x + 12, pos.y + 3); }
+                        else if (pos.x > cx + c.width/3) { ctx.textAlign = 'right'; ctx.fillText(c.outputPortNames[i], pos.x - 12, pos.y + 3); }
+                        else if (pos.y < cy) { ctx.textAlign = 'center'; ctx.fillText(c.outputPortNames[i], pos.x, pos.y + 16); }
+                        else { ctx.textAlign = 'center'; ctx.fillText(c.outputPortNames[i], pos.x, pos.y - 12); }
+                    }
+
+                    if (activeTerminal && activeTerminal.compId === c.id && activeTerminal.type === 'out' && activeTerminal.portIndex === i) {
+                        ctx.strokeStyle = '#38bdf8';
+                        ctx.lineWidth = 4;
+                        ctx.stroke();
+                    }
+                }
+                } catch (err) {
+                    console.error("Component render error:", err);
+                }
+            });
+
+            ctx.restore();
+
+            // 5. Marquee Selection Box
+            if (selectionBox) {
+                const x = Math.min(selectionBox.startX, selectionBox.currentX);
+                const y = Math.min(selectionBox.startY, selectionBox.currentY);
+                const w = Math.abs(selectionBox.currentX - selectionBox.startX);
+                const h = Math.abs(selectionBox.currentY - selectionBox.startY);
+
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.12)';
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.fillRect(x, y, w, h);
+                ctx.strokeRect(x, y, w, h);
+                ctx.setLineDash([]);
+            }
+        }
+
+        /**
+         * ANIMATION LOOP
+         */
+        let lastFrameTime = performance.now();
+        function loop(timestamp) {
+            const dt = (timestamp - lastFrameTime) / 1000;
+            lastFrameTime = timestamp;
+
+            if (isSimulationRunning && settings.tps > 0) {
+                tickTimer += dt;
+                const interval = 1 / settings.tps;
+                while (tickTimer >= interval) {
+                    executeSimulationTick();
+                    tickTimer -= interval;
+                }
+            }
+
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        /**
+         * TOUCH & POINTER INTERACTIONS
+         */
+        canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture(e.pointerId);
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            hasMovedSignificantly = false;
+            pointerDownStartPos = { x: e.clientX, y: e.clientY };
+            wireDragCurrentScreen = { x: e.clientX, y: e.clientY };
+            pendingComponentTapped = null;
+
+            if (activePointers.size === 2) {
+                isPanning = false;
+                isDraggingSelection = false;
+                isDraggingWire = false;
+                activeTerminal = null;
+                selectionBox = null;
+
+                const pts = Array.from(activePointers.values());
+                initialPinchDistance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                initialPinchScale = camera.scale;
+
+                const centerScreenX = (pts[0].x + pts[1].x) / 2;
+                const centerScreenY = (pts[0].y + pts[1].y) / 2;
+                pinchCenterWorld = screenToWorld(centerScreenX, centerScreenY);
+                return;
+            }
+
+            if (activePointers.size === 1) {
+                lastSinglePointerPos = { x: e.clientX, y: e.clientY };
+                const worldP = screenToWorld(e.clientX, e.clientY);
+
+                // Handle IC input/output ordering click mode
+                if (icOrderMode !== null) {
+                    const hitComp = getComponentAtWorld(worldP.x, worldP.y);
+                    if (hitComp) {
+                        handleIcPortClick(hitComp);
+                    }
+                    return;
+                }
+
+                // 1. TERMINAL HIT CHECK FIRST
+                const hitTerm = getHitTerminal(worldP.x, worldP.y);
+                if (hitTerm) {
+                    if (hitTerm.type === 'in' && !activeTerminal) {
+                        const existingWireIdx = wires.findIndex(w => w.to.compId === hitTerm.compId && w.to.portIndex === hitTerm.portIndex);
+                        if (existingWireIdx !== -1) {
+                            wires.splice(existingWireIdx, 1);
+                            activeTerminal = null;
+                            isDraggingWire = false;
+                            triggerAutoSave();
+                            return;
+                        }
+                    }
+
+                    if (activeTerminal) {
+                        connectWire(activeTerminal, hitTerm);
+                        activeTerminal = null;
+                        isDraggingWire = false;
+                    } else {
+                        activeTerminal = hitTerm;
+                        isDraggingWire = true;
+                    }
+                    return;
+                }
+
+                if (activeTerminal && !isDraggingWire) {
+                    activeTerminal = null;
+                }
+
+                // 2. COMPONENT HIT CHECK
+                const hitComp = getComponentAtWorld(worldP.x, worldP.y);
+                if (hitComp) {
+                    pendingComponentTapped = hitComp;
+
+                    const menu = document.getElementById('selectionMenu');
+                    if (menu) menu.style.display = 'none';
+
+                    const isAlreadySelected = selectedComponents.has(hitComp.id);
+                    if (!isAlreadySelected) {
+                        selectSingleComponent(hitComp, e.shiftKey, hitComp, false);
+                    } else {
+                        activeTargetInSelection = hitComp;
+                    }
+
+                    isDraggingSelection = true;
+                    dragInitialWorld = worldP;
+                    dragInitialPositions.clear();
+                    components.filter(c => selectedComponents.has(c.id)).forEach(c => {
+                        dragInitialPositions.set(c.id, { x: c.x, y: c.y });
+                    });
+                    return;
+                }
+
+                // 3. EMPTY CANVAS SPACE HIT
+                const useBoxSelect = isDragSelectMode || e.shiftKey;
+                if (useBoxSelect) {
+                    selectionBox = {
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        currentX: e.clientX,
+                        currentY: e.clientY
+                    };
+                } else {
+                    isPanning = true;
+                    if (!e.shiftKey) {
+                        selectedComponents.clear();
+                        activeTargetInSelection = null;
+                        updateSelectionMenu();
+                    }
+                }
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!activePointers.has(e.pointerId)) return;
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            wireDragCurrentScreen = { x: e.clientX, y: e.clientY };
+
+            if (activePointers.size >= 2) {
+                const pts = Array.from(activePointers.values());
+                const currentDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                if (initialPinchDistance && initialPinchDistance > 10) {
+                    const factor = currentDist / initialPinchDistance;
+                    const newScale = Math.max(0.2, Math.min(4.0, initialPinchScale * factor));
+
+                    const centerScreenX = (pts[0].x + pts[1].x) / 2;
+                    const centerScreenY = (pts[0].y + pts[1].y) / 2;
+
+                    camera.scale = newScale;
+                    camera.x = centerScreenX - pinchCenterWorld.x * camera.scale;
+                    camera.y = centerScreenY - pinchCenterWorld.y * camera.scale;
+                    updateSelectionMenu();
+                }
+                return;
+            }
+
+            const distFromDown = Math.hypot(e.clientX - pointerDownStartPos.x, e.clientY - pointerDownStartPos.y);
+            if (distFromDown > 5) {
+                hasMovedSignificantly = true;
+                const menu = document.getElementById('selectionMenu');
+                if (menu) menu.style.display = 'none';
+            }
+
+            if (isDraggingWire) {
+                return;
+            }
+
+            if (selectionBox) {
+                selectionBox.currentX = e.clientX;
+                selectionBox.currentY = e.clientY;
+            } else if (isDraggingSelection) {
+                const worldP = screenToWorld(e.clientX, e.clientY);
+                let deltaX = worldP.x - dragInitialWorld.x;
+                let deltaY = worldP.y - dragInitialWorld.y;
+
+                dragInitialPositions.forEach((pos, compId) => {
+                    const c = components.find(item => item.id === compId);
+                    if (c) {
+                        let nx = pos.x + deltaX;
+                        let ny = pos.y + deltaY;
+                        if (settings.gridSnap) {
+                            nx = Math.round(nx / 20) * 20;
+                            ny = Math.round(ny / 20) * 20;
+                        }
+                        c.x = nx;
+                        c.y = ny;
+                    }
+                });
+            } else if (isPanning) {
+                const dx = e.clientX - lastSinglePointerPos.x;
+                const dy = e.clientY - lastSinglePointerPos.y;
+                camera.x += dx;
+                camera.y += dy;
+                lastSinglePointerPos = { x: e.clientX, y: e.clientY };
+            }
+        });
+
+        function handlePointerUpOrCancel(e) {
+            if (canvas.hasPointerCapture(e.pointerId)) {
+                canvas.releasePointerCapture(e.pointerId);
+            }
+            activePointers.delete(e.pointerId);
+
+            if (isDraggingWire && activeTerminal) {
+                const worldP = screenToWorld(e.clientX, e.clientY);
+                const hitTerm = getHitTerminal(worldP.x, worldP.y);
+
+                if (hitTerm && hitTerm.compId !== activeTerminal.compId) {
+                    connectWire(activeTerminal, hitTerm);
+                    activeTerminal = null;
+                } else if (!hasMovedSignificantly) {
+                } else {
+                    activeTerminal = null;
+                }
+                isDraggingWire = false;
+                return;
+            }
+
+            if (selectionBox) {
+                const x1 = Math.min(selectionBox.startX, selectionBox.currentX);
+                const y1 = Math.min(selectionBox.startY, selectionBox.currentY);
+                const x2 = Math.max(selectionBox.startX, selectionBox.currentX);
+                const y2 = Math.max(selectionBox.startY, selectionBox.currentY);
+
+                const w1 = screenToWorld(x1, y1);
+                const w2 = screenToWorld(x2, y2);
+
+                if (!e.shiftKey) selectedComponents.clear();
+
+                components.forEach(c => {
+                    const cx = c.x + c.width / 2;
+                    const cy = c.y + c.height / 2;
+                    if (cx >= w1.x && cx <= w2.x && cy >= w1.y && cy <= w2.y) {
+                        if (c.groupId) {
+                            components.filter(g => g.groupId === c.groupId).forEach(g => selectedComponents.add(g.id));
+                        } else {
+                            selectedComponents.add(c.id);
+                        }
+                    }
+                });
+                selectionBox = null;
+                updateSelectionMenu();
+            }
+
+            if (activePointers.size === 0) {
+                const wasDraggingSelection = isDraggingSelection;
+                isPanning = false;
+                isDraggingSelection = false;
+                initialPinchDistance = null;
+
+                // Show options menu exclusively on stationary tap/click (never during drags)
+                if (pendingComponentTapped && !hasMovedSignificantly) {
+                    updateSelectionMenu();
+                } else if (wasDraggingSelection && hasMovedSignificantly) {
+                    const menu = document.getElementById('selectionMenu');
+                    if (menu) menu.style.display = 'none';
+                    triggerAutoSave();
+                }
+                pendingComponentTapped = null;
+            }
+        }
+
+        canvas.addEventListener('pointerup', handlePointerUpOrCancel);
+        canvas.addEventListener('pointercancel', handlePointerUpOrCancel);
+
+        // Mouse Wheel Zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const pointerX = e.clientX;
+            const pointerY = e.clientY;
+            const zoomFactor = e.deltaY < 0 ? 1.12 : 0.88;
+            const newScale = Math.max(0.2, Math.min(4.0, camera.scale * zoomFactor));
+
+            camera.x -= ((pointerX - camera.x) / camera.scale) * (newScale - camera.scale);
+            camera.y -= ((pointerY - camera.y) / camera.scale) * (newScale - camera.scale);
+            camera.scale = newScale;
+            updateSelectionMenu();
+        }, { passive: false });
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (document.activeElement.tagName !== 'INPUT') deleteSelected();
+            } else if (e.key === 'd' || e.key === 'D') {
+                if (e.ctrlKey || e.metaKey) { e.preventDefault(); duplicateSelected(); }
+            } else if (e.key === 'g' || e.key === 'G') {
+                if (e.shiftKey) ungroupSelected();
+                else groupSelected();
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                toggleSimulation();
+            }
+        });
+
+        /**
+         * SETTINGS & MODALS
+         */
+        function openSettingsModal() { 
+            document.getElementById('cfg-show-tick').checked = settings.showTickCounter;
+            document.getElementById('settingsModal').classList.add('open'); 
+        }
+        function closeSettingsModal() { document.getElementById('settingsModal').classList.remove('open'); }
+
+        function onTpsChange(val) {
+            settings.tps = parseInt(val) || 10;
+            document.getElementById('cfg-tps-val').innerText = `${settings.tps} ticks/sec`;
+            document.getElementById('hud-tps-display').innerText = settings.tps;
+        }
+
+        /**
+         * PRE-MADE IC GENERATORS
+         */
+        function openPremadeLibraryModal() {
+            document.getElementById('premadeLibraryModal').classList.add('open');
+        }
+        function closePremadeLibraryModal() {
+            document.getElementById('premadeLibraryModal').classList.remove('open');
+        }
+
+        function spawnDynamicIC() {
+            const icType = document.getElementById('dyn-ic-type').value;
+            const bits = parseInt(document.getElementById('dyn-ic-bits').value) || 2;
+            const s = Math.max(1, Math.min(8, bits));
+
+            const worldCenter = screenToWorld(width / 2, height / 2);
+            let snapX = worldCenter.x - 60;
+            let snapY = worldCenter.y - 60;
+            if (settings.gridSnap) {
+                snapX = Math.round(snapX / 20) * 20;
+                snapY = Math.round(snapY / 20) * 20;
+            }
+
+            let tId = idCounter + 5000;
+            const getId = () => ++tId;
+
+            let intComps = [];
+            let iWires = [];
+            let inMappings = [];
+            let outMappings = [];
+            let pinLayout = { inputs: [], outputs: [] };
+            let inNames = [];
+            let outNames = [];
+
+            const addC = (t, name) => { let c = createNewComponent(t, 0, 0, {name}); c.id = getId(); intComps.push(c); return c; };
+            const addW = (f, fIdx, t, tIdx) => iWires.push({ id: getId(), from: {compId: f.id, portIndex: fIdx}, to: {compId: t.id, portIndex: tIdx}, value: 0 });
+            const regIn = (comp, name, side, pos) => {
+                inNames.push(name); pinLayout.inputs.push({side, pos, index: inMappings.length});
+                inMappings.push({internalCompId: comp.id, internalPortIndex: 0});
+            };
+            const regOut = (comp, name, side, pos) => {
+                outNames.push(name); pinLayout.outputs.push({side, pos, index: outMappings.length});
+                outMappings.push({internalCompId: comp.id, internalPortIndex: 0});
+            };
+
+            const addMultiAnd = (inputs) => {
+                if (inputs.length === 1) return inputs[0];
+                let curr = inputs[0];
+                for (let i = 1; i < inputs.length; i++) {
+                    let gate = addC('AND');
+                    addW(curr, 0, gate, 0);
+                    addW(inputs[i], 0, gate, 1);
+                    curr = gate;
+                }
+                return curr;
+            };
+
+            const addMultiOr = (inputs) => {
+                if (inputs.length === 1) return inputs[0];
+                let curr = inputs[0];
+                for (let i = 1; i < inputs.length; i++) {
+                    let gate = addC('OR');
+                    addW(curr, 0, gate, 0);
+                    addW(inputs[i], 0, gate, 1);
+                    curr = gate;
+                }
+                return curr;
+            };
+
+            let icName = `Custom`;
+            let icW = 120, icH = 140;
+
+            if (icType === 'adder') {
+                icName = `1-Bit Full Adder`;
+                let a = addC('LEVER', 'A'), b = addC('LEVER', 'B'), cin = addC('LEVER', 'Cin');
+                regIn(a, 'A', 'left', 25);
+                regIn(b, 'B', 'left', 75);
+                regIn(cin, 'Cin', 'bottom', 50);
+
+                let sum = addC('LIGHT', 'Sum'), cout = addC('LIGHT', 'Cout');
+                regOut(sum, 'Sum', 'right', 50);
+                regOut(cout, 'Cout', 'top', 50);
+
+                let x1 = addC('XOR'), x2 = addC('XOR'), a1 = addC('AND'), a2 = addC('AND'), o1 = addC('OR');
+                addW(a, 0, x1, 0); addW(b, 0, x1, 1);
+                addW(x1, 0, x2, 0); addW(cin, 0, x2, 1);
+                addW(x2, 0, sum, 0);
+                
+                addW(a, 0, a1, 0); addW(b, 0, a1, 1);
+                addW(x1, 0, a2, 0); addW(cin, 0, a2, 1);
+                addW(a1, 0, o1, 0); addW(a2, 0, o1, 1);
+                addW(o1, 0, cout, 0);
+
+            } else if (icType === 'register') {
+                icName = `1-Bit D-Latch`;
+                let d = addC('LEVER', 'D'), clk = addC('LEVER', 'CLK');
+                regIn(d, 'D', 'left', 50);
+                regIn(clk, 'CLK', 'bottom', 50);
+
+                let q = addC('LIGHT', 'Q'), qnot = addC('LIGHT', 'Q\'');
+                regOut(q, 'Q', 'right', 33);
+                regOut(qnot, 'Q\'', 'right', 66);
+
+                let notD = addC('NOT'), a1 = addC('AND'), a2 = addC('AND'), n1 = addC('NOR'), n2 = addC('NOR');
+                addW(d, 0, notD, 0);
+                addW(d, 0, a1, 0); addW(clk, 0, a1, 1);
+                addW(notD, 0, a2, 0); addW(clk, 0, a2, 1);
+                
+                addW(a1, 0, n1, 0); addW(a2, 0, n2, 1);
+                addW(n2, 0, n1, 1); addW(n1, 0, n2, 0); // Cross coupled NORs for SR latch
+                
+                addW(n1, 0, qnot, 0);
+                addW(n2, 0, q, 0);
+
+            } else if (icType === 'mux') {
+                const inputsCount = 1 << s;
+                icName = `${inputsCount}-to-1 MUX`;
+                icH = Math.max(100, (inputsCount + s + 1) * 30);
+                
+                let sels = [];
+                let notSels = [];
+                for (let i = 0; i < s; i++) {
+                    let sel = addC('LEVER', `S${i}`);
+                    let notSel = addC('NOT');
+                    addW(sel, 0, notSel, 0);
+                    regIn(sel, `S${i}`, 'bottom', (i + 1) / (s + 1) * 100);
+                    sels.push(sel);
+                    notSels.push(notSel);
+                }
+
+                let andGates = [];
+                for (let i = 0; i < inputsCount; i++) {
+                    let d = addC('LEVER', `D${i}`);
+                    regIn(d, `D${i}`, 'left', (i + 1) / (inputsCount + 1) * 100);
+                    
+                    let terms = [d];
+                    for (let bit = 0; bit < s; bit++) {
+                        if ((i & (1 << bit)) !== 0) terms.push(sels[bit]);
+                        else terms.push(notSels[bit]);
+                    }
+                    andGates.push(addMultiAnd(terms));
+                }
+
+                let out = addC('LIGHT', 'O');
+                regOut(out, 'O', 'right', 50);
+
+                let finalOr = addMultiOr(andGates);
+                addW(finalOr, 0, out, 0);
+
+            } else if (icType === 'demux') {
+                const outputsCount = 1 << s;
+                icName = `1-to-${outputsCount} DEMUX`;
+                icH = Math.max(100, (outputsCount + s + 1) * 30);
+                
+                let sels = [];
+                let notSels = [];
+                for (let i = 0; i < s; i++) {
+                    let sel = addC('LEVER', `S${i}`);
+                    let notSel = addC('NOT');
+                    addW(sel, 0, notSel, 0);
+                    regIn(sel, `S${i}`, 'bottom', (i + 1) / (s + 1) * 100);
+                    sels.push(sel);
+                    notSels.push(notSel);
+                }
+
+                let dataIn = addC('LEVER', 'D');
+                regIn(dataIn, 'D', 'left', 50);
+
+                for (let i = 0; i < outputsCount; i++) {
+                    let out = addC('LIGHT', `O${i}`);
+                    regOut(out, `O${i}`, 'right', (i + 1) / (outputsCount + 1) * 100);
+                    
+                    let terms = [dataIn];
+                    for (let bit = 0; bit < s; bit++) {
+                        if ((i & (1 << bit)) !== 0) terms.push(sels[bit]);
+                        else terms.push(notSels[bit]);
+                    }
+                    let andGate = addMultiAnd(terms);
+                    addW(andGate, 0, out, 0);
+                }
+            }
+
+            let genComp = createNewComponent('IC', snapX, snapY, {
+                name: icName, width: icW, height: icH, numInputs: inMappings.length, numOutputs: outMappings.length,
+                inputPortNames: inNames, outputPortNames: outNames,
+                inputMappings: inMappings, outputMappings: outMappings,
+                internalComponents: intComps, internalWires: iWires, pinLayout: pinLayout
+            });
+
+            components.push(genComp);
+            selectSingleComponent(genComp);
+            triggerAutoSave();
+            closePremadeLibraryModal();
+        }
+
+        function clearCanvasPrompt() {
+            components = [];
+            wires = [];
+            selectedComponents.clear();
+            activeTerminal = null;
+            updateSelectionMenu();
+            closeSettingsModal();
+            triggerAutoSave();
+        }
+
+        function initStarterCircuit() {
+            const cx = width / 2;
+            const cy = height / 2;
+
+            const lever = createNewComponent('LEVER', cx - 260, cy - 80);
+            lever.state = 1;
+            lever.outputValues[0] = 1;
+            lever.nextOutputValues[0] = 1;
+
+            const delay = createNewComponent('DELAY', cx - 100, cy - 80, { delayTicks: 4 });
+            const andGate = createNewComponent('AND', cx + 90, cy - 50);
+            const light = createNewComponent('LIGHT', cx + 250, cy - 50);
+
+            components.push(lever, delay, andGate, light);
+
+            wires.push({ id: ++idCounter, from: { compId: lever.id, portIndex: 0 }, to: { compId: delay.id, portIndex: 0 }, value: 1 });
+            wires.push({ id: ++idCounter, from: { compId: lever.id, portIndex: 0 }, to: { compId: andGate.id, portIndex: 0 }, value: 1 });
+            wires.push({ id: ++idCounter, from: { compId: delay.id, portIndex: 0 }, to: { compId: andGate.id, portIndex: 1 }, value: 0 });
+            wires.push({ id: ++idCounter, from: { compId: andGate.id, portIndex: 0 }, to: { compId: light.id, portIndex: 0 }, value: 0 });
+        }
+
+        // Initialize the app state
+        initStorage();
+        requestAnimationFrame(loop);
+
+    </script>
+</body>
+</html>
